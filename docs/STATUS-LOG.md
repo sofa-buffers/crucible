@@ -14,6 +14,15 @@ superseded; trust `FINDINGS.md` for the current tally.
 
 ---
 
+## 2026-12-07 — Kotlin 2.5.0 in the CI image
+
+Nightly 47640596062 was red without having clustered anything: corelib-kotlin-mp moved to
+Kotlin 2.5.0, the image pins 2.4.21, and `drivers/kotlin/build.sh js` exits 3, which ends
+both clustering steps. Both `KOTLIN_VERSION` pins in `.devcontainer/Dockerfile` are now
+2.5.0.
+
+The run's corpora were clustered locally with every driver except `kotlin-js`: no new camp.
+
 ## 2026-10-18 — G-0050 and G-0051 resolved; the enum and bitfield alias def join `probe-ref`
 
 Both `$ref` codegen defects found by crucible#212's tests were fixed upstream the same day:

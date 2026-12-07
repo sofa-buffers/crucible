@@ -106,7 +106,7 @@ RUN mkdir -p -m 755 /etc/apt/keyrings \
     && curl -fsSL -o /tmp/gradle.zip "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip" \
     && unzip -q /tmp/gradle.zip -d /opt && rm /tmp/gradle.zip \
     && ln -sfn "/opt/gradle-${GRADLE_VERSION}/bin/gradle" /usr/local/bin/gradle \
-    && KOTLIN_VERSION=2.4.21 \
+    && KOTLIN_VERSION=2.5.0 \
     && curl -fsSL -o /tmp/kotlinc.zip "https://github.com/JetBrains/kotlin/releases/download/v${KOTLIN_VERSION}/kotlin-compiler-${KOTLIN_VERSION}.zip" \
     && unzip -q /tmp/kotlinc.zip -d /opt && rm /tmp/kotlinc.zip \
     # kotlin-dom-api-compat, beside the stdlib klib the zip does carry. It holds
@@ -142,7 +142,7 @@ RUN mkdir -p -m 755 /etc/apt/keyrings \
 # provisions a SECOND distribution beside this one whenever the corelib asks for a
 # Kotlin it does not have, which is why build.sh takes the newest it finds rather than
 # the first (it picked 2.4.10 over 2.4.21 until 2026-10-12).
-RUN KOTLIN_VERSION=2.4.21 \
+RUN KOTLIN_VERSION=2.5.0 \
     && case "$(uname -m)" in \
          x86_64)  KN_HOST=linux-x86_64 ;; \
          aarch64) KN_HOST=linux-aarch64 ;; \
