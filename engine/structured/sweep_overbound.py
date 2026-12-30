@@ -21,6 +21,8 @@ reject** (`R`), plus an at-bound control that all drivers must **accept**:
                               exercises the _BlobSeq heap path F-0013 left untested.
   * numeric array element   -> a value outside the declared element WIDTH, at both ends
                               for signed types, plus at-bound controls  expect R / A
+  * plain integer scalar    -> the same width bound, plus a value whose low 32 bits are in
+                              range; expect R; at both ends: identity (64 bit: only these)
   * enum (scalar, array elem) -> outside the DECLARED WIDTH its constants imply, both ends
                               and beyond i32, expect R; at both ends, an undeclared in-width
                               value and (Code) 0 != the default: expect identity
@@ -31,8 +33,8 @@ reject** (`R`), plus an at-bound control that all drivers must **accept**:
 **The width is a bound too** (added 2026-08-03). documentation#32 made a scalar's declared
 width a normative validity bound — §1: "not merely a storage hint" — and that binds an
 array *element* exactly as it binds a scalar. This axis swept `count` and `maxlen` from the
-start; the width arrived later and was never added, while F-0033's width vectors sat only
-at SCALAR positions. The gap cost F-0052: cpp masking an over-width array element survived
+start; the width arrived later and was never added, while F-0033's four width vectors sat
+only at SCALAR positions (the scalars themselves joined this axis with crucible#272). The gap cost F-0052: cpp masking an over-width array element survived
 F-0033's closure and took a 4-hour fuzz round to surface. The bound is read from the schema
 via `Position.itype` (WP-11 — no literal 255/65535 in this file), and 64-bit widths are
 skipped because no encodable value can exceed them.
@@ -77,7 +79,7 @@ from gen import (  # noqa: E402
     WT_FIX, WT_SEQ_BEG, WT_SEQ_END, FL_FP32, FL_FP64, FL_STRING, FL_BLOB,
     hdr, varint, fixlen, arr_u, arr_s, arr_fp, scalar_u, scalar_s,
 )
-from sweep_positions import POSITIONS, INT_RANGE, place  # noqa: E402
+from sweep_positions import POSITIONS, INT_RANGE, FULL_RANGE, place  # noqa: E402
 
 # The element-width vectors below were carved out from 2026-08-03 while generator#279 was
 # open: this axis is BLOCKING and `cpp` failed all nine of them (F-0052 — the C++ backend
@@ -163,11 +165,35 @@ def _enum_bits_width(p):
     return out
 
 
+def _int_scalar_width(p):
+    """The declared-width vectors at one plain integer scalar (crucible#272)."""
+    lo, hi = FULL_RANGE[p.itype]
+    enc = scalar_u if p.cat == "scalar_u" else scalar_s
+    tag = p.tag()
+
+    def vec(name, v, expect):
+        return (f"{tag}_{name}.bin", place(p.path, enc(p.fid, v)), expect)
+
+    out = [vec("at_max_ctl", hi, "identity")]
+    if lo < 0:
+        out.append(vec("at_min_ctl", lo, "identity"))
+    if p.itype in INT_RANGE:                 # no encodable value exceeds a 64-bit width
+        out += [vec("over_width", hi + 1, "reject"),
+                # in range again once truncated to 32 bits: a check after the narrowing
+                vec("over_u32_wrap", 2**32 + 1, "reject")]
+        if lo < 0:
+            out += [vec("under_width", lo - 1, "reject"),
+                    vec("under_i32_wrap", -(2**32) - 1, "reject")]
+    return out
+
+
 def emit(out_dir):
     vectors = []  # (name, bytes, expect)  expect in {"reject","accept","identity"}
 
     for p in POSITIONS:
         tag = p.tag()
+        if p.cat in ("scalar_u", "scalar_s"):
+            vectors += _int_scalar_width(p)
         if p.cat in ("scalar_enum", "scalar_bits", "arr_enum", "arr_bits"):
             vectors += _enum_bits_width(p)
         if p.cat in ("arr_u", "arr_s", "arr_bool", "arr_enum", "arr_bits"):

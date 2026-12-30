@@ -42,8 +42,8 @@ A `Position` is one field slot in `schema/probe.sofab.yaml`:
                                                       inside a wrapper sequence)
   elem   for a wrapper, the element category ('str' for string_array,
          'blob' for blob_array)
-  itype  the declared integer width: an array's element type, and for an enum / bitfield
-         (scalar or array) the width `schema.declared_width` derives from its declaration
+  itype  the declared integer width: a plain integer scalar's type, an array's element
+         type, and for an enum / bitfield (scalar or array) the width `schema.declared_width` derives from its declaration
   default  an enum / bitfield scalar's declared default (0 unless the schema names one)
   consts an enum's declared constant values / a bitfield's declared bit positions
 
@@ -76,6 +76,19 @@ import schema  # noqa: E402  (declared_width / declared_default: the one place t
 
 SCHEMA = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                       "..", "..", "schema", "probe.sofab.yaml")
+
+
+# Inclusive value range a declared integer width admits (§1: "a validity bound, not
+# merely a storage hint"). 64-bit widths are omitted deliberately — their range is the
+# wire accumulator's own, so no encodable value exceeds them and there is nothing to
+# sweep. Mirrors corelib-cpp's `ElemBound::of<E>()`, which is likewise unarmed at 64 bit.
+INT_RANGE = {
+    "u8":  (0, 255),                  "i8":  (-128, 127),
+    "u16": (0, 65535),                "i16": (-32768, 32767),
+    "u32": (0, 4294967295),           "i32": (-2**31, 2**31 - 1),
+}
+# With the 64-bit widths: for the at-limit controls, which those have too.
+FULL_RANGE = {**INT_RANGE, "u64": (0, 2**64 - 1), "i64": (-2**63, 2**63 - 1)}
 
 
 def _consts(spec, root):
@@ -116,6 +129,8 @@ def _load_bounds(path=SCHEMA):
                 b["itype"] = schema.declared_width(spec, y)
                 b["default"] = schema.declared_default(spec, y)
                 b["consts"] = _consts(spec, y)
+            elif t in FULL_RANGE:
+                b["itype"] = t                        # a plain integer scalar: its own type
             elif t in ("string", "blob") and "maxlen" in spec:
                 b["maxlen"] = spec["maxlen"]
             out[(tuple(scope), fid)] = b
@@ -142,8 +157,8 @@ def _maxlen(path, fid):
 
 
 def _itype(path, fid):
-    """The declared element type of an array position ('u8', 'i16', 'fp32', …), or the
-    declared width of an enum / bitfield scalar."""
+    """The declared type of an integer scalar, the element type of an array position
+    ('u8', 'i16', 'fp32', …), or the declared width of an enum / bitfield scalar."""
     return _BOUNDS.get((path, fid), {}).get("itype", "")
 
 
@@ -157,24 +172,13 @@ def _decl(path, fid):
     return _BOUNDS.get((path, fid), {}).get("consts", ())
 
 
-# Inclusive value range a declared integer width admits (§1: "a validity bound, not
-# merely a storage hint"). 64-bit widths are omitted deliberately — their range is the
-# wire accumulator's own, so no encodable value exceeds them and there is nothing to
-# sweep. Mirrors corelib-cpp's `ElemBound::of<E>()`, which is likewise unarmed at 64 bit.
-INT_RANGE = {
-    "u8":  (0, 255),                  "i8":  (-128, 127),
-    "u16": (0, 65535),                "i16": (-32768, 32767),
-    "u32": (0, 4294967295),           "i32": (-2**31, 2**31 - 1),
-}
-
-
 @dataclass(frozen=True)
 class Position:
     path: tuple
     fid: int
     cat: str
     elem: str = ""       # element category for a wrapper
-    itype: str = ""      # declared element type of an array ('u8', 'i16', 'fp32', …)
+    itype: str = ""      # declared integer scalar type / array element type ('u8', 'i16', 'fp32', …)
     count: int = 0       # schema count for arrays / wrappers
     maxlen: int = 0      # schema maxlen for strings / blobs
     default: int = 0     # declared default of an enum / bitfield scalar
@@ -189,10 +193,8 @@ class Position:
 # Bounds (count/maxlen) come from _BOUNDS (the schema), not literals (WP-11).
 POSITIONS = [
     # root scalars
-    Position((), 0, "scalar_u"), Position((), 1, "scalar_s"),
-    Position((), 2, "scalar_u"), Position((), 3, "scalar_s"),
-    Position((), 4, "scalar_u"), Position((), 5, "scalar_s"),
-    Position((), 6, "scalar_u"), Position((), 7, "scalar_s"),
+    *[Position((), fid, "scalar_s" if fid % 2 else "scalar_u", itype=_itype((), fid))
+      for fid in range(8)],
     # root sequences
     Position((), 10, "seq_struct"),
     Position((), 100, "seq_struct"),
@@ -227,7 +229,7 @@ POSITIONS = [
     # §4.6 reserved-subtype, §7.1 over-bound via v's maxlen) sweeps them for free.
     Position((), 202, "seq_swrapper", count=_count((), 202)),
     Position((202,), 0, "seq_struct"),
-    Position((202, 0), 0, "scalar_u"),
+    Position((202, 0), 0, "scalar_u", itype=_itype((202, 0), 0)),
     Position((202, 0), 1, "str", maxlen=_maxlen((202, 0), 1)),
     Position((202, 0), 2, "scalar_bool"),
     # §4.4 booleans (2026-09-18) — four positions: a root scalar, a root inline array,
