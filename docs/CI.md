@@ -167,7 +167,7 @@ job and turns a failed non-blocking step red, but a cancellation kills that step
 run reads as `cancelled` rather than red — the 10-12 failure was invisible twice over. The
 `timeout-minutes` are set with headroom against the measured wall clock for that reason
 (`fuzz` 150 against ~117 min measured, `cluster` 120), but the gap is not a monitor: nothing
-currently notices a cancellation. That is still open (`TODO.md`, CI / infra).
+currently notices a cancellation. That is still open (crucible#202).
 
 **The cron time is a request, not a promise.** Scheduled runs queue on GitHub's
 shared scheduler and are dispatched under load, so "nightly" regularly arrives in the

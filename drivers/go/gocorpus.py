@@ -9,7 +9,7 @@ both the seed corpus (`testdata/fuzz/<Target>/`) and the coverage corpus it grow
     []byte("\\x56\\x02\\x20...")
 
 Crucible's corpus is raw bytes, so wiring the Go engine in as a second steering
-engine (docs/TODO.md, "Multi-impl coverage") needs a converter in both directions:
+engine (crucible#273 tracks the next ones) needs a converter in both directions:
 seeds in, coverage discoveries out.
 
 Writing escapes **every** byte as `\\xNN`. That is always a valid Go string literal,

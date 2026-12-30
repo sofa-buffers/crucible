@@ -110,7 +110,7 @@ def f0012_overindex_amplify() -> bytes:
 # §2's empty-frame table (where an empty wrapper DOES mean the empty array) governs
 # the WRAPPER arrays — `string_array` / `blob_array` / `struct_array` in
 # `schema/probe.sofab.yaml`. None of those declares a non-empty default, so that half
-# of the case is still untested; see the WP-08(c) entry in docs/TODO.md.
+# of the case is still untested; see crucible#274.
 
 DEF_ARR = 3          # probe-dyn `def_arr`
 

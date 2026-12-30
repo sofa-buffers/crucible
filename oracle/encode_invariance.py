@@ -265,7 +265,7 @@ def main():
         # violation makes the driver exit non-zero, which the stream-surface runs above
         # already fail on — the gate needs no configuration of its own to catch it.
         # Today only `go` implements the assertion; extending it to the other
-        # sink-capable drivers is per-driver work tracked in docs/TODO.md.
+        # sink-capable drivers is per-driver work tracked in crucible#208.
 
         status = "OK" if not bad else "FAIL"
         have = ",".join(s for s in ALL_SURFACES if s in surfaces)

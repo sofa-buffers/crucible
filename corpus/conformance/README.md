@@ -34,8 +34,6 @@ position, zero-count compact arrays, merged and chained empty frames, the union 
 identity-loss corners) is `engine/structured/sweep_empty_frame.py` — a blocking sweep
 axis. This corpus keeps the byte-exact input/control pairs a human can diff.
 
-**Not here yet — (c), blocked on WP-05.** §2's *only* conformant empty frame — an
-explicit `[]` overriding a **non-empty** declared field `default` — is untestable
-today: no `probe` field declares a non-zero `default:`. It lands with WP-05
-(`struct_array`, whose `struct{k,v}` element can carry a non-empty default) — see
-docs/TODO.md.
+**Not here yet — (c).** §2's *only* conformant empty frame — an explicit `[]` overriding
+a **non-empty** declared `default` of a wrapper array — is untested: no schema declares
+such a field (crucible#274).

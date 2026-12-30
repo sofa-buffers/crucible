@@ -16,7 +16,7 @@ Each row below names a file and the **one** purpose it owns. That purpose is def
 | [`docs/PLAN.md`](docs/PLAN.md) | the **intended** design (the target): mission, scope, driver ABI, oracles, add-a-corelib checklist, roadmap. Read-only; never edited to match drift. |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | the **as-built** design (the current, actual state) + component status. *Only* the present state: no decisions, no changelog, no dated entries. |
 | [`docs/STATUS-LOG.md`](docs/STATUS-LOG.md) | the **changelog + decision log** — dated, session-by-session: what changed, and which decisions were taken and why. |
-| [`docs/TODO.md`](docs/TODO.md) | open work on the suite / test depth, as a `[ ]` checklist (fixes for found bugs live in the owning repos, not here). |
+| [GitHub issues](https://github.com/sofa-buffers/crucible/issues) | open work on the suite / test depth (fixes for found bugs live in the owning repos, not here). There is no TODO file. |
 | [`docs/CI.md`](docs/CI.md) | the CI workflows (image / replay / nightly) — which gates block; the CI architecture. |
 | [`oracle/canonical.md`](oracle/canonical.md) | the round-trip canonical form every driver must emit. |
 | [`oracle/materialized.md`](oracle/materialized.md) | the second (element-access) canonical form — the fully-expanded decoded value. |
@@ -179,5 +179,5 @@ exists), then record the new driver's quirks in `ARCHITECTURE.md`.
 current state (roster, suites, gates) is [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 how a finding was resolved is [`docs/STATUS-LOG.md`](docs/STATUS-LOG.md); the
 findings tally is [`results/FINDINGS.md`](results/FINDINGS.md); open work is
-[`docs/TODO.md`](docs/TODO.md). Counts stated here would only drift stale, so they are
+in the [GitHub issues](https://github.com/sofa-buffers/crucible/issues). Counts stated here would only drift stale, so they are
 deliberately omitted.

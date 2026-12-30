@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
-# Run the **Go** coverage engine — Crucible's second steering engine (PLAN §3,
-# docs/TODO.md "Multi-impl coverage").
+# Run the **Go** coverage engine — Crucible's second steering engine (PLAN §3;
+# crucible#273 tracks the next ones).
 #
 # The C pacemaker steers the fuzzer by *C* coverage, so it only ever explores paths
 # that are complex in C. Every catalogued finding in another language was reached
