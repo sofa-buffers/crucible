@@ -220,22 +220,13 @@ encode-equivalent — i.e. they differ only in something the wire cannot represe
 the wire and are non-findings, so the masking is benign. Genuinely different
 decoded values encode differently and are caught.
 
-Float/NaN note: CORELIB_PLAN §6.5 makes bit-exact decode→re-encode of a signaling
-NaN a **MUST**, at both the scalar `fp32` and the array-element position, for every
-implementation including a double-only target (Python, TypeScript) — a widened
-double destroys the sNaN payload the instant it passes through, so a double-only
-port **MUST** provide a raw-wire-bytes path rather than round-tripping the widened
-value. This is not a tolerable per-language limit; a NaN-payload mismatch is a
-§6.5 violation, and this oracle's own decode→re-encode→hex form (above) would
-surface it as an `accept_value` divergence like any other wrong re-encode. It is
-`scripts/materialize.sh`'s corpus, `corpus/structured` (`f32_snan`,
-`arr_fp32_nan_bits`), not this oracle's default sweep, that actually exercises the
-sNaN vectors — `run.sh` does not read `corpus/structured` at all, so a defect here
-is invisible to the round-trip gate purely because the vector never reaches it, not
-because the comparison is structurally blind. `materialize.sh` additionally checks
-the decoded **value** against a schema-driven reference (not just driver-vs-driver
-agreement), which is what actually caught this class (docs/TODO.md, DONE
-2026-08-02) and is a standing blocking gate.
+**NaN has one encoding.** CORELIB_PLAN §4.6 / §6.5: an encoder writes every NaN,
+whatever its sign, kind or payload, as `0x7FC00000` (`fp32`) or `0x7FF8000000000000`
+(`fp64`), at a scalar and at an array element alike. A decoder accepts every NaN pattern,
+so a non-canonical one on the input is an `A`, never an `R`, and comes back canonical.
+An `A` line whose bytes carry any other NaN fails **per line** (`noncanonical_nan`), also
+when every driver prints the same one. Every other float keeps its exact bits. The rule's
+one implementation is `oracle/nan.py`; the decoded side is `oracle/materialized.md`'s.
 
 `encode` failing after a successful decode has its own verdict, `E <class>` — see
 "The fifth verdict `E`". It used to be reported as a reject class, on the reasoning

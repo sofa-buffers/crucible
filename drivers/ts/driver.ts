@@ -100,7 +100,7 @@ function chunksOf(data: Uint8Array): Uint8Array[] {
 // as oracle/materialized-schema.json) loaded at runtime — the same generic source
 // the C driver uses. Only leaf FORMATTING stays type-specific: fp32 is a JS double
 // at rest and MUST be repacked through Float32 to recover its 32-bit pattern
-// (canonical.md NaN-payload caveat applies); string byte length uses UTF-8 bytes.
+// (which NaN it is does not matter, oracle/nan.py); string byte length uses UTF-8 bytes.
 const _MATERIALIZE = process.env.SOFAB_MATERIALIZE === "1";
 
 // Descriptor node shapes (oracle/materialized-schema.json). Leaves carry only a
@@ -138,27 +138,6 @@ function _f32(x: number): string {
   new DataView(buf).setFloat32(0, x);
   return "f" + new DataView(buf).getUint32(0).toString(16).padStart(8, "0");
 }
-// CORELIB_PLAN §6.5: TS has no fp32 value type, so `x` above is already a widened
-// double and the widening SETS the quiet bit — an fp32 signaling NaN can never be
-// recovered from it. The generated code therefore keeps a bit-exact channel beside
-// the widened value, and since the typed-array codegen there are TWO of them:
-//
-//   * a SCALAR fp32 parks the four wire bytes in a sibling field `<name>Fp32Raw`,
-//     populated on decode only when the value is a NaN (unchanged);
-//   * an fp32 ARRAY no longer has that sibling — it materializes as a
-//     `Float32Array`, whose buffer the decoder fills with the 32-bit wire words
-//     directly, so the array IS its own raw channel and a byte view over it is
-//     bit-exact for every element, NaN or not.
-//
-// The round-trip path re-encodes from the same storage, which is why the round-trip
-// oracle sees nothing either way. The materialized walk is a bit-exact consumer too
-// (§6.5 "Testing"), so it must read the raw channel rather than repack the double.
-// `off` selects the element inside an fp32 *array*'s flat payload.
-function _f32FromRaw(raw: Uint8Array, off: number): string {
-  const bits = (raw[off] | (raw[off + 1] << 8) | (raw[off + 2] << 16) |
-                (raw[off + 3] << 24)) >>> 0;   // little-endian wire order
-  return "f" + bits.toString(16).padStart(8, "0");
-}
 function _f64(x: number): string {
   const buf = new ArrayBuffer(8);
   new DataView(buf).setFloat64(0, x);
@@ -175,7 +154,7 @@ function _b(bytes: Uint8Array): string {
 // The one schema-specific piece: format a single leaf value per its kind. Reused for
 // both scalar leaves and array/wrapper elements (the descriptor's `elem` is a leaf
 // kind). u/s are number|bigint (bigint for 64-bit) → decimal via toString().
-function formatLeaf(kind: string, v: unknown, raw?: unknown, off = 0): string {
+function formatLeaf(kind: string, v: unknown): string {
   switch (kind) {
     case "bitfield":
     case "u": return "u" + (v as number | bigint).toString();
@@ -189,11 +168,7 @@ function formatLeaf(kind: string, v: unknown, raw?: unknown, off = 0): string {
     case "enum":
     case "s": return "s" + (v as number | bigint).toString();
     case "fp32":
-      // Prefer the raw wire bytes when the generated type captured them (NaN only);
-      // otherwise the widened double is lossless and repacking is exact.
-      return raw instanceof Uint8Array && off + 4 <= raw.length
-        ? _f32FromRaw(raw, off)
-        : _f32(v as number);
+      return _f32(v as number);
     case "fp64": return _f64(v as number);
     case "string": return _t(v as string);
     case "blob": return _b(v as Uint8Array);
@@ -204,16 +179,11 @@ function formatLeaf(kind: string, v: unknown, raw?: unknown, off = 0): string {
 // Generic recursive walk: descriptor node + the corresponding in-memory value → the
 // materialized-form string. No schema shape is baked in here — structs, arrays, and
 // wrappers are all discovered from the node.
-function walk(node: SchemaNode, value: unknown, raw?: unknown): string {
+function walk(node: SchemaNode, value: unknown): string {
   switch (node.kind) {
     case "struct": {
       const v = value as Record<string, unknown>;
-      // Thread the sibling raw-bits field (§6.5) down with each child: the generated
-      // type parks it next to the value as `<name>Fp32Raw` for a SCALAR fp32. An
-      // fp32 array carries its bits in its own Float32Array instead (see below), so
-      // for that child the lookup simply finds nothing and the array case supplies it.
-      return "{" + node.fields!.map((c) =>
-        c.id + ":" + walk(c, v[c.name], v[c.name + "Fp32Raw"])).join(";") + "}";
+      return "{" + node.fields!.map((c) => c.id + ":" + walk(c, v[c.name])).join(";") + "}";
     }
     case "union": {
       // A union holds exactly one option (§4.2): read the held id through the public
@@ -223,7 +193,7 @@ function walk(node: SchemaNode, value: unknown, raw?: unknown): string {
       const id = v.which as number;
       const o = node.options!.find((c) => c.id === id);
       if (!o) throw new Error("union holds unknown option id " + id);
-      return "{" + o.id + ":" + walk(o, v[o.name], v[o.name + "Fp32Raw"]) + "}";
+      return "{" + o.id + ":" + walk(o, v[o.name]) + "}";
     }
     case "array":
     case "wrapper": {
@@ -235,14 +205,8 @@ function walk(node: SchemaNode, value: unknown, raw?: unknown): string {
       // and neither failure is visible in the output — it just silently materializes
       // the wrong value.
       const arr = value as ArrayLike<unknown>;
-      // fp32 elements: the Float32Array's buffer holds the wire words verbatim, so a
-      // byte view over it is the bit-exact channel (§6.5) that `<name>Fp32Raw` is for
-      // a scalar. `raw` stays the fallback for a shape that still passes one down.
-      const bits = node.elem === "fp32" && value instanceof Float32Array
-        ? new Uint8Array(value.buffer, value.byteOffset, value.length * 4)
-        : raw;
       const out: string[] = [];
-      for (let i = 0; i < arr.length; i++) out.push(formatLeaf(node.elem!, arr[i], bits, i * 4));
+      for (let i = 0; i < arr.length; i++) out.push(formatLeaf(node.elem!, arr[i]));
       return "[" + out.join(",") + "]";
     }
     case "node_wrapper": {
@@ -261,7 +225,7 @@ function walk(node: SchemaNode, value: unknown, raw?: unknown): string {
         "{" + node.fields!.map((c) => c.id + ":" + walk(c, e[c.name])).join(";") + "}"
       ).join(",") + "]";
     default:
-      return formatLeaf(node.kind, value, raw);
+      return formatLeaf(node.kind, value);
   }
 }
 

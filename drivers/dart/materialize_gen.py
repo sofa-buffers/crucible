@@ -81,14 +81,7 @@ def _emit_leaf(em, kind, expr):
         # int constants), so it prints exactly like `s` — also outside the named values.
         em.stmt(f"b.write('s'); b.write({expr}.toString());")
     elif kind == "fp32":
-        # CORELIB_PLAN §6.5: Dart has no fp32 value type, so `expr` is already a widened
-        # double and the widening SET the quiet bit — a signaling NaN cannot be recovered
-        # from it. Since generator#275 the generated type parks the wire bits next to the
-        # value as `<field>Fp32Bits` (public), which is the raw channel §6.5 requires a
-        # double-only target to offer its bit-exact consumers. A materialized walk is one
-        # of those, so read the bits and fall back to the double only when they are absent
-        # (they are captured for NaN payloads only — every other value is lossless).
-        em.stmt(f"_f32Scalar(b, {expr}, {expr}Fp32Bits);")
+        em.stmt(f"_f32(b, {expr});")
     elif kind == "fp64":
         em.stmt(f"_f64(b, {expr});")
     elif kind == "string":
@@ -110,14 +103,7 @@ def _emit_array(em, elem, expr):
     em.stmt("b.write('[');")
     em.stmt(f"for (var {i} = 0; {i} < {expr}.length; {i}++) {{")
     em.stmt(f"  if ({i} != 0) b.write(',');")
-    if elem == "fp32":
-        # CORELIB_PLAN §6.5: Dart has no fp32 value type, so reading an element out
-        # of the list widens it to a double and the widening SETS the quiet bit,
-        # destroying a signaling NaN. The container is a Float32List at runtime, so
-        # its byte buffer still holds the exact wire bits — read those instead.
-        _Indent(em, 1).stmt(f"_f32Elem(b, {expr}, {i});")
-    else:
-        _emit_leaf(_Indent(em, 1), elem, f"{expr}[{i}]")
+    _emit_leaf(_Indent(em, 1), elem, f"{expr}[{i}]")
     em.stmt("}")
     em.stmt("b.write(']');")
 
@@ -275,42 +261,6 @@ void _f32(StringBuffer b, double v) {
   bd.setFloat32(0, v, Endian.big); // rounds the double to float32 (repack, §floats)
   b.write('f');
   b.write(bd.getUint32(0, Endian.big).toRadixString(16).padLeft(8, '0'));
-}
-
-// A scalar fp32 field, bit-exact (CORELIB_PLAN §6.5). `v` has already been widened to a
-// double by the time it is a Dart value, so a signaling NaN is gone from it; `bits` is the
-// generated type's raw-wire companion (`<field>Fp32Bits`, generator#275), captured on decode
-// for a NaN payload. Absent bits mean the value is not a NaN and the repack is exact.
-void _f32Scalar(StringBuffer b, double v, int? bits) {
-  if (bits != null) {
-    b.write('f');
-    b.write((bits & 0xFFFFFFFF).toRadixString(16).padLeft(8, '0'));
-    return;
-  }
-  _f32(b, v);
-}
-
-// One element of an fp32 array, bit-exact (CORELIB_PLAN §6.5). `_f32` above cannot
-// be used here: its argument is already a widened double, and fp32 -> fp64 widening
-// sets the quiet bit, so a signaling NaN is gone before the function is entered.
-// A decoded fp32 array is, since generator#570, an InlineFloat32Array: its public
-// `byteView` is the byte view the codec copied the little-endian wire payload into,
-// so it still holds the untouched bits. A plain Float32List is read through its own
-// buffer; fall back to the repack only for a plain List<double>.
-void _f32Elem(StringBuffer b, Object a, int i) {
-  final Uint8List u;
-  if (a is sofab.InlineFloat32Array) {
-    u = a.byteView;
-  } else if (a is Float32List) {
-    u = a.buffer.asUint8List(a.offsetInBytes, a.lengthInBytes);
-  } else {
-    _f32(b, (a as List<double>)[i]);
-    return;
-  }
-  final o = i * 4;
-  final bits = u[o] | (u[o + 1] << 8) | (u[o + 2] << 16) | (u[o + 3] << 24);
-  b.write('f');
-  b.write(bits.toRadixString(16).padLeft(8, '0'));
 }
 
 void _f64(StringBuffer b, double v) {

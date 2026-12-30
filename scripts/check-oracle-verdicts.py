@@ -13,7 +13,7 @@ that cannot be reached by agreement either: the forbidden `usage` class, and `E`
 
     ./scripts/check-oracle-verdicts.py
 
-It also pins oracle/projection.py's NUL-projection relation (the cause a cluster camp
+It also pins the NaN rule (oracle/nan.py) in both forms, and oracle/projection.py's NUL-projection relation (the cause a cluster camp
 is tagged with for F-0018), which matches only on inputs no corpus is guaranteed to hold.
 
 Exit 0 = every case below reacted as oracle/canonical.md says it must.
@@ -75,6 +75,25 @@ CASES = [
     ("a value split outside the reference's camp is reported",
      {"a": "R invalid_msg", "b": "A 00", "c": "A 01"}, True,
      ["verdict", "accept_value", "outside the reference's camp"]),
+    # NaN is one value (oracle/nan.py). Decoded: which bits a target delivers is its choice.
+    ("materialized NaNs with different bits agree",
+     {"a": "A {0:f7f800001;1:[Ffff8000000000000,F3ff0000000000000]}",
+      "b": "A {0:fffc00001;1:[F7ff0000000000001,F3ff0000000000000]}"}, False, []),
+    ("a materialized NaN against an infinity is still a split",
+     {"a": "A {0:f7f800001}", "b": "A {0:f7f800000}"}, True, ["accept_value"]),
+    ("materialized -0.0 against 0.0 is still a split",
+     {"a": "A {0:f80000000}", "b": "A {0:f00000000}"}, True, ["accept_value"]),
+    # Encoded: one pattern, so another one fails even when the whole family writes it.
+    ("a unanimous canonical fp32 NaN agrees",
+     {"a": "A 02200000c07f", "b": "A 02200000c07f"}, False, []),
+    ("a unanimous signaling fp32 NaN on the wire fails",
+     {"a": "A 02200100807f", "b": "A 02200100807f"}, True, ["noncanonical_nan"]),
+    ("a unanimous negative fp64 NaN on the wire fails",
+     {"a": "A 0241000000000000f8ff", "b": "A 0241000000000000f8ff"}, True,
+     ["noncanonical_nan"]),
+    ("a unanimous NaN payload in an fp32 array fails",
+     {"a": "A 0502200000803f0100c07f", "b": "A 0502200000803f0100c07f"}, True,
+     ["noncanonical_nan"]),
 ]
 
 

@@ -14,6 +14,26 @@ superseded; trust `FINDINGS.md` for the current tally.
 
 ---
 
+## 2026-12-30 — a NaN has one encoding (documentation#106); F-0065 withdrawn
+
+CORELIB_PLAN §4.6 / §6.5 reversed the NaN rule: every encoder writes the canonical NaN, every
+decoder accepts any pattern and may deliver any NaN. All twelve corelibs implement it.
+
+- **Decision: the rule lives in the engine, once** (`oracle/nan.py`), not in the walkers. A
+  materialized NaN counts as the same value whatever its bits; a non-canonical NaN on the
+  wire fails per line, since a family that agreed on one would otherwise be green.
+- The dart, kotlin and typescript walkers stopped reading the fp32 raw-bits companions
+  (`Fp32Bits`, `Fp32Raw`, `Seq.fp32BitsView`). generator#812 removes them next, which would
+  have broken the dart and kotlin builds.
+- New vector `145_arr_fp64_nan_bits`: non-canonical NaNs at the fp64 array position had none.
+- F-0065 is withdrawn with generator#796. F-0031, F-0049, F-0063 and G-0046 stay resolved;
+  their write-ups argue from the old rule, and their vectors now assert the new one.
+
+Verified with sofabgen `0.0.0-20261230092743-537dccbe5ae8`, the corelibs at their main tips and
+documentation `693e0db`: every replay suite green on the roster, no new camp over
+`corpus/interesting` (28388 inputs) in either form. Chunk invariance ran with `--modes chunk`
+only, not the full split sweep.
+
 ## 2026-12-07 — Kotlin 2.5.0 in the CI image
 
 Nightly 47640596062 was red without having clustered anything: corelib-kotlin-mp moved to

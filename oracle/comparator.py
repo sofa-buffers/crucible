@@ -22,6 +22,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # also imported as oracle.comparator
+from nan import noncanonical_nan, same_nan  # noqa: E402
+
 
 def load_allowances(path):
     """The `allow:` block of policy.yaml — the divergences that are legal by design.
@@ -162,7 +165,10 @@ def run_driver(cmd, corpus, timeout=None):
         except subprocess.TimeoutExpired:
             timed_out = True  # process killed; outf holds whatever it flushed
         outf.seek(0)
-        lines = outf.read().decode("utf-8", "replace").splitlines()
+        # a decoded NaN's bits are the target's choice (oracle/nan.py): one spelling here,
+        # for every consumer of driver output
+        lines = [same_nan(ln) for ln in
+                 outf.read().decode("utf-8", "replace").splitlines()]
         errf.seek(0)
         stderr_tail = "\n".join(errf.read().decode("utf-8", "replace")
                                 .splitlines()[-8:])
@@ -319,6 +325,7 @@ def main():
     seen_classes = {}   # (driver, class) -> [count, first_seed]
     seen_refused = {}   # (driver, class) -> [count, first_seed]  — the E verdict
     seen_malformed = {}  # driver -> [count, first_seed, first_line]
+    seen_nan = {}        # driver -> [count, first_seed, first pattern]
     for i, (seed, _) in enumerate(corpus):
         for nm, ln in drivers:
             line = ln[i]
@@ -331,6 +338,10 @@ def main():
                 continue
             if v in FORBIDDEN_VERDICTS and not args.allow_encode_refused:
                 e = seen_refused.setdefault((nm, p or "?"), [0, seed])
+                e[0] += 1
+                continue
+            if v == "A" and (nan := noncanonical_nan(p)):
+                e = seen_nan.setdefault(nm, [0, seed, nan])
                 e[0] += 1
                 continue
             if v not in ("R", "L") or not p:
@@ -353,6 +364,14 @@ def main():
         print(f"[DIVERGENCE] {first}  (malformed_line)\n"
               f"        {nm} printed {count} line(s) outside oracle/canonical.md's "
               f"grammar, e.g. {line[:60]!r}")
+        hard += count
+
+    # A NaN has one encoding (CORELIB_PLAN §4.6), so writing another is wrong even when
+    # every driver writes the same one.
+    for nm, (count, first, nan) in sorted(seen_nan.items()):
+        print(f"[DIVERGENCE] {first}  (noncanonical_nan)\n"
+              f"        {nm} re-encoded a NaN as something other than the canonical one on "
+              f"{count} input(s), e.g. {nan} (CORELIB_PLAN §4.6 / §6.5)")
         hard += count
 
     for (nm, cls), (count, first) in sorted(seen_classes.items()):

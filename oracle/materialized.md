@@ -84,10 +84,12 @@ Rules that make it byte-reproducible across 13 languages:
   a different element list — which is exactly how a decoder that still pads to `N`, or an
   encoder that still trims a trailing default, becomes visible here.
 - **Floats are raw bit patterns**, never a decimal or `"NaN"`/`"inf"` rendering — so
-  `-0.0`, signalling/quiet NaN payloads, and every rounding are compared exactly.
-  fp32 is the 32-bit pattern (a decoder that widened through a 64-bit double MUST
-  repack to f32 before printing — a known fidelity caveat for Python/TypeScript, as in
-  `canonical.md`).
+  `-0.0`, subnormals and every rounding are compared exactly. fp32 is the 32-bit pattern
+  (a decoder that widened through a 64-bit double MUST repack to f32 before printing).
+- **All NaNs are the same value.** Which NaN bits a decoder delivers is up to the target
+  (CORELIB_PLAN §6.5), so the engine reads every NaN pattern as the canonical one before it
+  compares (`oracle/nan.py`). A walker prints the bits it was given and needs no raw-bits
+  channel of the generated code. A NaN against any other value is still a divergence.
 - **Strings and blobs are `len:hex`** — the length is explicit (distinguishing a
   1-byte NUL blob `b1:00` from an empty `b0:`), and hex sidesteps every escaping and
   encoding question. A `string` is its UTF-8 bytes; a `blob` its opaque bytes.
