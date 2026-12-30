@@ -13,8 +13,8 @@ and each is a distinct failure surface:
      value, exactly as absence; re-encode drops the frame.
   2. an empty frame at an **array-wrapper** position whose declared `default` is
      the empty collection → the empty array, whose canonical form is *also* the
-     omitted field. (The explicit-empty-overrides-a-non-empty-default case needs a
-     `default:`-carrying schema field — crucible#274.)
+     omitted field. (A wrapper array cannot declare any other default: the generator
+     refuses it, crucible#274.)
   3. `expect` is always **accept**: rejecting an empty frame anywhere is a §2
      violation (the F-0004 shape: one impl rejects what the family accepts).
 

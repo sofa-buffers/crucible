@@ -34,6 +34,7 @@ position, zero-count compact arrays, merged and chained empty frames, the union 
 identity-loss corners) is `engine/structured/sweep_empty_frame.py` — a blocking sweep
 axis. This corpus keeps the byte-exact input/control pairs a human can diff.
 
-**Not here yet — (c).** §2's *only* conformant empty frame — an explicit `[]` overriding
-a **non-empty** declared `default` of a wrapper array — is untested: no schema declares
-such a field (crucible#274).
+**Not here, because no schema can declare it — (c).** §2 also gives the empty frame a
+meaning where a wrapper array has a **non-empty** declared `default`: an explicit `[]`
+that overrides it. The generator refuses such a default (its `schema/README.md` §8.4), so
+the case cannot occur (crucible#274).
