@@ -105,8 +105,7 @@ def arr_fp(field_id, vals, fmt, subtype):  # fixlen array: header, count, fixlen
     word = varint((width << 3) | subtype)
     # An element may be given as raw bytes to pin an EXACT bit pattern that a round
     # trip through a Python float would canonicalize — the same escape the scalar
-    # fp32()/fp64() take. CORELIB_PLAN §6.5 requires bit-exactness at the array
-    # element position too, not only at a scalar fp32.
+    # fp32()/fp64() take.
     payload = b"".join(v if isinstance(v, bytes) else struct.pack(fmt, v) for v in vals)
     return hdr(field_id, WT_ARR_FIX) + varint(len(vals)) + word + payload
 
@@ -264,17 +263,11 @@ def vectors():
                          ("small", 1.2e-38 if w == "f32" else 2.2e-308)]:
             out.append((f"{w}_{tag}", {w: val}))
     # WP-06: exact bit-pattern fp specials (raw bytes — no Python float
-    # canonicalization). Subnormals, the four NaN variants, and an explicit +0.0.
-    # The materialized oracle compares floats as raw bits (oracle/materialized.md), so
-    # a NaN payload a driver drops (py/ts materialize fp32 through a double —
-    # canonical.md:107-109) is directly visible here.
+    # canonicalization). Subnormals, the NaN variants, and an explicit +0.0.
+    # CORELIB_PLAN §4.6 / §6.5: every NaN pattern is accepted and re-encoded as the one
+    # canonical NaN, so these inputs are NOT canonical wire; oracle/nan.py is the rule.
     out.append(("f32_subnorm_min",  {"f32": f32b(0x00000001)}))          # min +subnormal
     out.append(("f32_subnorm_max",  {"f32": f32b(0x007FFFFF)}))          # max subnormal
-    # CORELIB_PLAN §6.5 requires bit-exactness at every fp32 position. The scalar sNaN was
-    # held out while F-0049 was open — dart's generated raw-bits companion was library-private,
-    # so no consumer could read it. Fixed in generator#275 ("the fp32 raw-bits companion must be
-    # consumer-visible"); the walker reads it since 2026-08-02, and materialize.sh is green on
-    # all drivers. Back in the gate, where a regression now fails CI.
     out.append(("f32_snan",         {"f32": f32b(0x7F800001)}))          # signaling NaN
     out.append(("f32_qnan_payload", {"f32": f32b(0x7FC00001)}))          # quiet NaN, nonzero payload
     out.append(("f32_nan_neg",      {"f32": f32b(0xFFC00000)}))          # negative NaN
@@ -333,10 +326,8 @@ def vectors():
     # byte-identical to 00_defaults.
     # fp arrays (arrays.nested): specials in both widths
     out.append(("arr_fp32_specials", {"afp32": [0.0, 1.0, -1.0, float("inf"), float("nan")]}))
-    # CORELIB_PLAN §6.5 requires bit-exactness at **every** fp32 position — "a scalar
-    # fp32 (§4.6) **and** each element of an fp32 array (§4.8)". Only the scalar
-    # position was covered; a defect confined to the array path would have been
-    # invisible. Raw bytes, so Python cannot canonicalize the payloads.
+    # The NaN rule holds for each array element too (§4.8), and the values next to a NaN
+    # keep their exact bits. The fp64 twin is appended at the end of this list.
     out.append(("arr_fp32_nan_bits", {"afp32": [f32b(0x7F800001),   # signaling NaN
                                                 f32b(0x7FC00001),   # quiet NaN, payload
                                                 f32b(0xFFC00000),   # negative NaN
@@ -483,6 +474,13 @@ def vectors():
                                  "nlevel": -3, "nmask": 1 << 9,
                                  "structarr": [{"k": 3, "code": 2, "perm": 8},
                                                {"code": 7, "perm": 0}, {"perm": 2}]}))
+    # §4.6 at the fp64 array position: the four NaN kinds in, the canonical NaN out, and the
+    # value beside them untouched.
+    out.append(("arr_fp64_nan_bits", {"afp64": [f64b(0x7FF0000000000001),   # signaling NaN
+                                                f64b(0x7FF8000000000001),   # quiet NaN, payload
+                                                f64b(0xFFF8000000000000),   # negative NaN
+                                                f64b(0x0000000000000001),   # min subnormal
+                                                f64b(0x3FF0000000000000)]}))  # 1.0, plain control
     return out
 
 # --- union message (schema/probe-union.sofab.yaml) — WP-02 ------------------

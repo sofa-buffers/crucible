@@ -37,7 +37,7 @@ NUL_PROJECTION = "nul-projection"
 
 # wire types (low 3 bits of a field header) and the fixlen subtypes, CORELIB_PLAN §4
 _WT_U, _WT_S, _WT_FIX, _WT_ARR_U, _WT_ARR_S, _WT_ARR_FIX, _WT_SEQ_BEG, _WT_SEQ_END = range(8)
-_FL_STRING = 2
+_FL_FP32, _FL_FP64, _FL_STRING = 0, 1, 2
 
 _TEXT = re.compile(r"t(\d+):([0-9a-f]*)")
 

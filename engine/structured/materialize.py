@@ -27,6 +27,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gen import vectors  # noqa: E402
 from schema import descriptor  # noqa: E402  (the generated schema-type table)
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "oracle"))
+from nan import same_nan  # noqa: E402  (which NaN a decoder delivers is its choice)
+
 _DESC = descriptor()
 
 
@@ -326,7 +329,7 @@ def _check_driver(driver_bin, union=False):
     bad = 0
     for i, (name, msg) in enumerate(vecs):
         exp = "A " + (union_materialize(msg) if union else materialize(msg))
-        if lines[i] != exp:
+        if same_nan(lines[i]) != same_nan(exp):
             bad += 1
             if bad <= 6:
                 print(f"MISMATCH {i:03d}_{name}\n  ref: {exp}\n  got: {lines[i]}")
@@ -344,7 +347,7 @@ def _check(driver_out_dir):
         if not os.path.exists(path):
             print(f"MISSING {i:03d}_{name}"); bad += 1; continue
         got = open(path).read().strip()
-        if got != expected:
+        if same_nan(got) != same_nan(expected):
             print(f"MISMATCH {i:03d}_{name}\n  ref: {expected}\n  got: {got}"); bad += 1
     print(f"\n{'OK' if not bad else 'FAIL'}: {bad} mismatch(es) of {len(vectors())} vectors")
     sys.exit(1 if bad else 0)

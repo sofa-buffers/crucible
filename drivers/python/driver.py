@@ -30,7 +30,7 @@ from sofab import (Encoder, SofaArgumentError, SofaBufferError, SofaDecodeError,
 # same descriptor walk the C driver and engine/structured/materialize.py use, so a
 # schema shape/type change needs no edit here. Only leaf FORMATTING is schema-aware:
 # fp32 is repacked through <f to recover its 32-bit pattern from the double it was
-# decoded into (the NaN-payload caveat in canonical.md applies).
+# decoded into (which NaN it is does not matter, oracle/nan.py).
 _MATERIALIZE = os.environ.get("SOFAB_MATERIALIZE") == "1"
 
 

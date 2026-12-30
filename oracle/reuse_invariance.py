@@ -43,6 +43,7 @@ import subprocess
 import sys
 
 import roster
+from nan import same_nan
 
 ROOT = roster.ROOT
 ROWS = {name: (builder, arg, binary)
@@ -66,7 +67,7 @@ def run(path, inputs, env=None):
         e.update(env)
     p = subprocess.run([path], input=blob, capture_output=True, env=e,
                        timeout=FEED_TIMEOUT)
-    return (p.stdout.decode(errors="replace").splitlines(), p.returncode,
+    return ([same_nan(ln) for ln in p.stdout.decode(errors="replace").splitlines()], p.returncode,
             p.stderr.decode(errors="replace").strip())
 
 

@@ -335,12 +335,8 @@ func mLeaf(kind string, v reflect.Value) string {
 	case "bitfield":
 		return fmt.Sprintf("u%d", v.Uint())
 	case "fp32":
-		// NOT v.Float(): reflect widens a float32 field to float64, and the
-		// fp32 -> fp64 widening SETS the quiet bit, destroying a signaling NaN
-		// (CORELIB_PLAN §6.5). Go has a native float32, so take the value out
-		// unwidened. This is a Crucible-side hazard, not a corelib one — the
-		// generated code and corelib-go keep the value in float32 throughout,
-		// which is why the round-trip oracle never saw it (F-0031).
+		// Taken out unwidened (v.Float() would return a float64), so the dump shows
+		// the value exactly as the generated code holds it.
 		return mF32(v.Interface().(float32))
 	case "fp64":
 		return mF64(v.Float())

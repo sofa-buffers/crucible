@@ -82,7 +82,7 @@ oracle/canonical.md.) Divergences — not warnings — are the signal.
 | `F0012_*.bin` (3) | F-0012 | corelib-ts#49 | a truncated fixlen on the skip path is `R invalid_msg`, not `I` — §5.2 precedence on the branch the one-shot path does not take |
 | `F0028_*.bin` (2) | F-0028 | corelib-cpp#47 + corelib-dart#14 | a field id above `ID_MAX` is rejected on decode, not accepted and echoed back |
 | `F0029_*.bin` (2) | F-0029 | corelib-ts#65 + documentation#17 | the TypeScript cursor enforces `MAX_DEPTH`; a deeper nest is `R`, not a stack walk |
-| `F0031_*.bin` (3) | F-0031 | (no upstream issue — Crucible's own measurement) | an fp32 **signalling** NaN keeps its payload bits through decode+re-encode. A value assertion: the round-trip hex hides it, which is why the materialize gate exists |
+| `F0031_*.bin` (3) | F-0031 | (no upstream issue — Crucible's own measurement) | a non-canonical NaN is accepted and re-encoded as the canonical one. Until CORELIB_PLAN §4.6 changed (documentation#106) these vectors asserted the opposite: that the payload bits survive |
 | `F0032_*.bin` (4) | F-0032 | generator#216 | a schema-bound violation truncated into its payload is `R invalid_msg` on all — INVALID dominates the truncation |
 | `F0035_*.bin` (3) | F-0035 | generator#247 (`sofabgen 0.21.0`) | reopening a `struct_array` element id **merges** into that element instead of appending a second one |
 | `F0036_*.bin` (3) | F-0036 | generator#248 + documentation#31 | a trailing all-default struct element is still written as an empty frame, per the amended §3/§5.1 last-element rule |
