@@ -21,7 +21,8 @@
 # Since 2026-08-02 **every probe axis is blocking** and no carve-out remains: sweep_framing
 # (§5.2/§6.2), sweep_unknown_seq (§5.2/§4.9) and sweep_repeated_elem (§7.4×§5.1) were
 # promoted the same day their findings were fixed (corelib-c-cpp#126, generator#268,
-# generator#273). Only the union pass is still report-only
+# generator#273). sweep_fixlen_array_subtype (§4.8.1/§5.2.2, crucible#173) followed on
+# 2026-12-30.
 # (F-0026, the blob_array §7.4 wrapper re-open, was resolved in corelib-c-cpp#106 / `2416a2b`
 # on 2026-07-22 — the elem=="blob" skip in sweep_repeated_id.py was dropped and its isolates
 # promoted into corpus/regression/).
@@ -37,22 +38,8 @@ SWEEP="$ROOT/engine/structured/sweep_run.py"
 echo "==> [sweep] building the drivers against probe (seed differential)" >&2
 CORPUS="$ROOT/corpus/seeds" "$ROOT/scripts/run.sh" >/dev/null
 
-echo "==> [sweep] blocking axes: repeated-id (§7.4) + over-bound (§7.1) + reserved-subtype (§4.6) + truncation (§7) + malform×truncate (§5.2) + wiretype (§7.3) + varint (§2 canonicality) + empty-frame (§2 omission) + framing/ceilings (§5.2/§6.2) + unknown-sequence (§5.2/§4.9) + repeated-element-id (§7.4×§5.1) + tolerance (§7.2 class 5b)" >&2
-python3 "$SWEEP" sweep_repeated_id sweep_overbound sweep_reserved_subtype sweep_truncation sweep_malform_truncate wiretype_sweep sweep_varint sweep_empty_frame sweep_framing sweep_unknown_seq sweep_repeated_elem sweep_tolerance
-
-# --- sweep_fixlen_array_subtype (§4.8.1 step 3 / §5.2.2), REPORT-ONLY ---------
-# crucible#173. Follows ground rule 4: a new axis blocks only once it
-# is green over the full roster, or every divergence it surfaces is catalogued.
-# Neither is established yet — the full blocking roster does not currently BUILD at
-# all: `go`, `rust-std`/`rust-nostd` and `cpp` each fail against the vendored corelib
-# mains with a distinct generated-code/corelib API mismatch (crucible#177, the
-# post-c837108 family bump). Verified in isolation instead: all 148 vectors pass
-# conformance against the `c` driver alone (the one that does build), matching the
-# already-blocking sibling axis (`sweep_reserved_subtype`, the 0x4-0x7 reserved range
-# at the same wire position). Promote to the blocking call above once crucible#177
-# lands and a full-roster run confirms agreement + conformance across every driver.
-echo "==> [sweep] fixlen-array string/blob-subtype (§4.8.1/§5.2.2, REPORT-ONLY — crucible#173, pending crucible#177's roster rebuild for full verification)" >&2
-python3 "$SWEEP" sweep_fixlen_array_subtype || echo "==> [sweep] fixlen-array-subtype axis reported failures above — NOT gating (report-only, see crucible#173)" >&2
+echo "==> [sweep] blocking axes: repeated-id (§7.4) + over-bound (§7.1) + reserved-subtype (§4.6) + truncation (§7) + malform×truncate (§5.2) + wiretype (§7.3) + varint (§2 canonicality) + empty-frame (§2 omission) + framing/ceilings (§5.2/§6.2) + unknown-sequence (§5.2/§4.9) + repeated-element-id (§7.4×§5.1) + tolerance (§7.2 class 5b) + fixlen-array string/blob-subtype (§4.8.1/§5.2.2)" >&2
+python3 "$SWEEP" sweep_repeated_id sweep_overbound sweep_reserved_subtype sweep_truncation sweep_malform_truncate wiretype_sweep sweep_varint sweep_empty_frame sweep_framing sweep_unknown_seq sweep_repeated_elem sweep_tolerance sweep_fixlen_array_subtype
 
 # --- all three former report-only probe axes are BLOCKING since 2026-08-02 ----
 # sweep_framing (WP-04), sweep_unknown_seq and sweep_repeated_elem were report-only
@@ -66,12 +53,12 @@ python3 "$SWEEP" sweep_fixlen_array_subtype || echo "==> [sweep] fixlen-array-su
 # so no single boundary value exists that the whole family must agree on — the reasoning
 # is in sweep_framing.py so it is not re-attempted.
 
-# --- union pass (WP-01, REPORT-ONLY) ----------------------------------------
+# --- union pass (WP-01) ----------------------------------------
 # The union feature lives in a separate schema (the full-scale probe has no union),
 # so it is invisible to the axes above. This pass rebuilds the drivers against
 # schema/probe-union.sofab.yaml, runs the union axes (wiretype §7.3, repeated-id §7.4,
 # over-bound §7.1, reserved-subtype §4.6, truncation §7, empty-frame §2, tolerance
-# §7.2/5b), then rebuilds back to probe
+# §7.2/5b, fixlen-array subtype §4.8.1), then rebuilds back to probe
 # so the binaries are never left in the probe-union state (ground rule 3 — the same
 # footgun run-limits.sh has). **BLOCKING since 2026-08-16.** It was report-only per the
 # project's own rule — an axis blocks once it is green or every divergence it surfaces is
@@ -80,7 +67,7 @@ python3 "$SWEEP" sweep_fixlen_array_subtype || echo "==> [sweep] fixlen-array-su
 # went green; this one was forgotten, and a test that cannot fail is not a test.
 echo "==> [sweep] union pass (blocking): rebuilding drivers against probe-union" >&2
 SCHEMA="$ROOT/schema/probe-union.sofab.yaml" CORPUS="$ROOT/corpus/union" "$ROOT/scripts/run.sh" >/dev/null
-echo "==> [sweep] union axes: wiretype §7.3 + repeated-id §7.4 + over-bound §7.1 + reserved-subtype §4.6 + truncation §7" >&2
+echo "==> [sweep] union axes: wiretype §7.3 + repeated-id §7.4 + over-bound §7.1 + reserved-subtype §4.6 + truncation §7 + empty-frame §2 + tolerance §7.2/5b + union canonicality §4.2 + fixlen-array subtype §4.8.1" >&2
 python3 "$SWEEP" --union
 # RESTORE=0 skips it: in a CI job where nothing runs on these binaries afterwards, the rebuild
 # is time spent for nobody (each replay.yml job builds what it needs; SKIP_BUILD can never
