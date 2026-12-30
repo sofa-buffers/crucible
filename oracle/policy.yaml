@@ -172,8 +172,8 @@ allow:
       payload that is not valid UTF-8, where a strict-check profile rejects the same
       bytes as `INVALID` (R). The disagreement is about the *verdict* on identical,
       well-formed bytes, not about the decoded value — legal per §6.2.2 between a
-      strict and a non-strict profile, distinct from WP-10 Part B phase 2's own
-      opt-in-suite item in docs/TODO.md, which would *exercise* this row rather than
+      strict and a non-strict profile, distinct from the opt-in
+      suite of crucible#277, which would *exercise* this row rather than
       merely name it.
     spec: >-
       CORELIB_PLAN §6.2.2 "What a profile may vary" — the `SOFAB_STRICT_UTF8` row,

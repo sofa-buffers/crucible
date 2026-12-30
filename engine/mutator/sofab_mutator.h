@@ -1,7 +1,7 @@
 /*
  * Crucible structure-aware mutator for the SofaBuffers wire format.
  *
- * A grammar-aware libFuzzer custom mutator (TODO.md Phase 3 #1, design in
+ * A grammar-aware libFuzzer custom mutator (design in
  * engine/mutator/DESIGN.md, wire grammar in docs/PLAN.md §5 / CORELIB_PLAN §4).
  * libFuzzer's byte-level mutator corrupts an early header/length byte and gets
  * rejected in the first parse step, so deep paths (nested sequences, array

@@ -90,7 +90,7 @@ messages:
       # blob analogue of string_array (id 200): the index-keyed wrapper whose heap
       # container (_BlobSeq) has the same unguarded shape as the string-array path
       # F-0013 hardened. `probe` had no blob array, so the over-index / over-maxlen
-      # blob-element paths were untested (F-0013 residual, docs/TODO.md).
+      # blob-element paths were untested (F-0013 residual).
       blob_array:
         id: 201
         type: array

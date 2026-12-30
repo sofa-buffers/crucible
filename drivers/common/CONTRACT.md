@@ -162,7 +162,7 @@ every slice it is handed against the buffer it installed, and it:
 That failure needs no gate wiring: the flush sweep above already runs the stream surface
 at every declared size and already fails a driver that exits non-zero. Today only `go`
 implements the assertion; extending it to the other sink-capable drivers is per-driver
-work tracked in `docs/TODO.md`.
+work tracked in crucible#208.
 
 An earlier revision of §5.1 **permitted** the opposite — an encoder could hand a divisible
 run to the sink directly, saving a copy — and this contract carried a `SOFAB_PASSTHROUGH=1`

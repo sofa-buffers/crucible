@@ -45,7 +45,7 @@ SUPPORTED="${SOFAB_SPLIT_DRIVERS:-$("$ROOT/scripts/roster.sh" caps chunked "${RO
 if [ -z "$SUPPORTED" ]; then
     echo "==> [chunked] no driver implements SOFAB_SPLIT yet — nothing to check." >&2
     echo "    The oracle and the corpus sweep are ready; the per-driver re-feed is not." >&2
-    echo "    Tracked in docs/TODO.md. Skipping (this gate cannot pass vacuously)." >&2
+    echo "    Skipping (this gate cannot pass vacuously)." >&2
     exit 0
 fi
 

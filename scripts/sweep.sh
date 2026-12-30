@@ -41,7 +41,7 @@ echo "==> [sweep] blocking axes: repeated-id (§7.4) + over-bound (§7.1) + rese
 python3 "$SWEEP" sweep_repeated_id sweep_overbound sweep_reserved_subtype sweep_truncation sweep_malform_truncate wiretype_sweep sweep_varint sweep_empty_frame sweep_framing sweep_unknown_seq sweep_repeated_elem sweep_tolerance
 
 # --- sweep_fixlen_array_subtype (§4.8.1 step 3 / §5.2.2), REPORT-ONLY ---------
-# crucible#173. Follows ground rule 4 (docs/TODO.md): a new axis blocks only once it
+# crucible#173. Follows ground rule 4: a new axis blocks only once it
 # is green over the full roster, or every divergence it surfaces is catalogued.
 # Neither is established yet — the full blocking roster does not currently BUILD at
 # all: `go`, `rust-std`/`rust-nostd` and `cpp` each fail against the vendored corelib

@@ -60,8 +60,7 @@ WHY IT IS NOT A CI GATE (decided 2026-08-16)
     the situation it was built for. Before it could ever be gated it needs the self-test
     above, and preferably the six missing rules.
 
-    STATUS: this is a decision, not an oversight, and docs/TODO.md carries it as closed
-    pointing back here rather than restating it — one owner per fact. If you are reading
+    STATUS: this is a decision, not an oversight. If you are reading
     this because you want to gate it after all, the two paragraphs above are the entry
     price, in that order: the self-test first, because without it a gate that silently
     stopped reporting would stay green forever, which is the failure this file exists to

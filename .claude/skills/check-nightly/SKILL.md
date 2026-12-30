@@ -125,8 +125,7 @@ zero new root causes (2026-08-05: 9 "new" camps = 6 old rows plus two driver nam
 moves). Before triaging: diff the driver roster against the baseline's stamped roster; strip
 the added names from each new signature and check whether it matches an old row byte for
 byte. If that is all it is, **rebase the baseline** with a commit that says which rows moved
-and why — do not open findings. (Making the baseline survive a roster change is in
-`docs/TODO.md`.)
+and why — do not open findings.
 
 **5b. Also cheap: a driver that merely *moved* camps** for a reason already on record
 (a fix that landed, a quarantine lifted). Check STATUS-LOG/FINDINGS for that driver before
@@ -179,7 +178,7 @@ cannot match one (19 of them on 2026-10-13, all F-0018). `CHUNK_FEED_TIMEOUT` ca
 driver after it in roster order goes unchecked while the summary still prints the ones before.
 
 `--modes chunk,scrub` deliberately omits `split`: its per-`k` sweep is O(maxlen) per driver
-and takes ~44 h over a fuzzed corpus (`docs/TODO.md`). The chunked pass over the fuzzed
+and takes ~44 h over a fuzzed corpus (crucible#203). The chunked pass over the fuzzed
 corpus is where F-0060 came from, on a corpus the hand-written suites called green.
 
 If the run.sh comparison anchors on `c` rejecting, value splits among the accepters stay
@@ -198,7 +197,7 @@ A sanitizer hit is a second net, not the oracle — but it is never noise.
 - Camp explained (finding, legal divergence, benign soft axis) → add its signature to
   `results/known-clusters.txt`, with the reason.
 - A snapshot worth keeping → `results/CLUSTERS.md`; the session narrative and any decision →
-  `docs/STATUS-LOG.md` (dated); anything left open → `docs/TODO.md`, with what was *eliminated*.
+  `docs/STATUS-LOG.md` (dated); anything left open → a GitHub issue, with what was *eliminated*.
 - Never restate a fact across two of those files.
 
 Report back: run id + date, fuzz yield, corpus before → after, camps total / accounted /

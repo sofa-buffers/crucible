@@ -14,6 +14,19 @@ superseded; trust `FINDINGS.md` for the current tally.
 
 ---
 
+## 2026-12-30 — `docs/TODO.md` is gone, open work lives in the GitHub issues
+
+Of 1323 lines, 22 entries were still open and 14 issues already covered 15 of them, so every
+item had two owners. **Decision: the issues are the one place for open work.**
+
+- New: crucible#272 (integer scalar widths), #273 (Rust, Java and C# steering the fuzzer),
+  #274 (wrapper array with a non-empty default), #275 (reuse with chunked decoders), #276
+  (bounded lazy sequence headers), #277 (strict UTF-8 off). A cancelled nightly went into
+  crucible#202.
+- Every active file that pointed at the TODO names its issue now. The write-ups under
+  `findings/`, `results/CLUSTERS.md` and this log are records and keep their mentions; the
+  last version is `git show 6d16130:docs/TODO.md`.
+
 ## 2026-12-30 — a NaN has one encoding (documentation#106); F-0065 withdrawn
 
 CORELIB_PLAN §4.6 / §6.5 reversed the NaN rule: every encoder writes the canonical NaN, every

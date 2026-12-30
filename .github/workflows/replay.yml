@@ -229,7 +229,7 @@ jobs:
       # rather than implying a guard they did not have; this is that guard.
       #
       # `--modes chunk` only: the split sweep is O(maxlen) per driver, and over 239
-      # inputs it does not fit the budget (docs/TODO.md tracks sampling it). Fixed-size
+      # inputs it does not fit the budget (crucible#203 tracks sampling it). Fixed-size
       # chunking still crosses every internal boundary at six different offsets, which
       # is what these three findings need. Measured: 239 inputs x 6 chunkings x 14
       # drivers in ~10s once the drivers are built, and they already are by here.

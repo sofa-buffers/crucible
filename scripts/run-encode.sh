@@ -42,7 +42,7 @@ SUPPORTED="${SOFAB_ENCODE_DRIVERS:-$("$ROOT/scripts/roster.sh" caps encode "${RO
 if [ -z "$SUPPORTED" ]; then
     echo "==> [encode] no driver implements SOFAB_ENCODE yet — nothing to check." >&2
     echo "    The oracle and the corpus are ready; the per-driver re-encode is not." >&2
-    echo "    Tracked in docs/TODO.md. Skipping (this gate cannot pass vacuously)." >&2
+    echo "    Skipping (this gate cannot pass vacuously)." >&2
     exit 0
 fi
 

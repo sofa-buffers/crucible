@@ -99,7 +99,7 @@ and not the behaviour they were actually about — half a guard, said plainly, f
 `CORPUS=corpus/regression scripts/run-chunked.sh --modes chunk`, so each of these inputs is
 re-fed at six chunk sizes and the boundary behaviour is gated. `--modes chunk` rather than
 the full split sweep: the latter is O(maxlen) per driver and does not fit the budget over
-239 inputs (sampling it is in [`docs/TODO.md`](../../docs/TODO.md)); fixed-size chunking
+239 inputs (sampling it is crucible#203); fixed-size chunking
 still crosses every internal boundary at six different offsets.
 
 Verified the guard can fail rather than assumed: breaking chunk invariance in one driver on
@@ -142,7 +142,7 @@ python3 engine/structured/isolates.py .    # idempotent; the committed bytes are
 
 ## Adding to this corpus
 
-When a finding's fix lands (see [`docs/TODO.md`](../../docs/TODO.md)):
+When a finding's fix lands:
 
 1. Re-run the reproducer through every driver and confirm **0 divergences**.
 2. If it is green **for the reason the finding is about**, copy it here as

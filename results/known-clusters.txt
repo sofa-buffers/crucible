@@ -28,7 +28,7 @@
 # once and the 2026-08-05 nightly reported "9 NEW CAMPS" — six of which were these
 # same rows with the two new names inside them. A mechanism that cries wolf on a
 # roster change trains people to stop reading it, which is the exact failure it was
-# built to prevent. Rebased then; making it survive a roster change is in docs/TODO.md.
+# built to prevent. Rebased then.
 #
 # A FIXED CAMP IS DELETED, NOT KEPT. A row whose cause has been repaired would match
 # that camp again if it ever came back, reporting a regression as "known" — which is

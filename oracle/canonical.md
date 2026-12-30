@@ -45,8 +45,7 @@ groups, and the comparator treats them differently:
 is hard, but it only fires on *disagreement*: if every implementation named the same
 forbidden class, the run would be unanimous and therefore green. A class that must never
 appear cannot be policed by agreement — it is checked on its own, per line, whatever the
-others said. This is the "cross-tier" case docs/TODO.md asked for, and the reason it
-needed its own mechanism.
+others said. That is why it needed its own mechanism.
 
 **Measured 2026-08-17, before the check was added:** across `corpus/interesting` (6000
 inputs), `crashes`, `regression`, `conformance`, `seeds`, `union` and `structured`, over

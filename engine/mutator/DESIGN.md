@@ -1,6 +1,6 @@
 # Structure-aware mutator — design & build note
 
-Target for [`docs/TODO.md`](../../docs/TODO.md) (engine & oracles). A fresh session should be able to build the
+A fresh session should be able to build the
 mutator from this file + `docs/PLAN.md` §5 + `documentation/CORELIB_PLAN.md` §4.
 
 ## Why
@@ -95,7 +95,7 @@ Building/running this does **not** depend on any corelib/generator fix. With the
 known bugs still open, the differential loop stays red with the *known* clusters
 (F-0001/F-0004/F-0005) — expected and tracked. To keep new signal from drowning,
 optionally add the known clusters to `oracle/policy.yaml` as allow-entries first
-(see TODO / STATUS).
+(see STATUS-LOG).
 
 ---
 
