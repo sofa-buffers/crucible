@@ -14,6 +14,13 @@ superseded; trust `FINDINGS.md` for the current tally.
 
 ---
 
+## 2026-12-30 — `sweep_fixlen_array_subtype` blocks
+
+The axis (crucible#173: a fixlen array whose element word says string or blob is malformed, never
+a field to skip) was report-only because the roster did not build when it was written
+(crucible#177). That closed long ago and the promotion was forgotten. It is in the blocking
+probe call now, and in the union pass, where it had never run.
+
 ## 2026-12-30 — `docs/TODO.md` is gone, open work lives in the GitHub issues
 
 Of 1323 lines, 22 entries were still open and 14 issues already covered 15 of them, so every

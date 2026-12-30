@@ -186,11 +186,9 @@ jobs:
         run: REGEN=0 ./scripts/cross-encode.sh
 
       # Structural sweeps: a normative rule enumerated across EVERY schema position,
-      # checked for agreement AND conformance. **All twelve probe axes block** — the last
-      # three (framing/ceilings, unknown-sequence, repeated-element-id) were promoted
-      # 2026-08-02 when corelib-c-cpp#126, generator#268 and generator#273 landed; the
+      # checked for agreement AND conformance. **Every probe axis blocks**, and the
       # union pass inside sweep.sh blocks too. sweep.sh builds vs probe itself first.
-      - name: Structural sweep gate (all twelve probe axes blocking)
+      - name: Structural sweep gate (every probe and union axis blocking)
         run: ./scripts/sweep.sh
 
   # The probe schema through the decoded value and the per-driver invariants.

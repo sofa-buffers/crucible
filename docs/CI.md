@@ -68,7 +68,7 @@ any divergence fails its job:
 | job | gates |
 |---|---|
 | `codegen` | `python3 scripts/check-ref-codegen.py` — `$ref` codegen equivalence, schema/ref-forms x 11 targets (sofabgen only, no driver build; cells checked in parallel) |
-| `roundtrip` | seed differential (`run.sh`, and inside it `check-encode-bounds.py`: no encode-bound opt-out in any build recipe, #656); `CORPUS=corpus/regression` and `CORPUS=corpus/conformance` `run.sh`; `REGEN=0 cross-encode.sh`; `sweep.sh` (12 blocking axes + the union pass) |
+| `roundtrip` | seed differential (`run.sh`, and inside it `check-encode-bounds.py`: no encode-bound opt-out in any build recipe, #656); `CORPUS=corpus/regression` and `CORPUS=corpus/conformance` `run.sh`; `REGEN=0 cross-encode.sh`; `sweep.sh` (every axis blocking + the union pass) |
 | `streams` | `run-chunked.sh` and `--modes chunk` over corpus/regression; `run-encode-fail.sh` (the `E` verdict, for real); `run-encode.sh`; `run-reuse.sh`; `materialize.sh` over corpus/structured and corpus/regression |
 | `schemas` | `run-union.sh`; `materialize.sh` over probe-union; `run-union-deep.sh` (differential + conformance + chunk + encode); `materialize.sh` over probe-union-deep; `run-limits.sh` |
 | `ref-roundtrip` | `run-ref.sh --part 1` — probe-ref vs its inline twin: differential + conformance + same answers |
@@ -81,7 +81,7 @@ The same commands, run locally in one go:
 CORPUS=corpus/regression ./scripts/run.sh   # resolved-findings gate       (corpus/regression)
 CORPUS=corpus/conformance ./scripts/run.sh  # §2/§3 canonicality seeds     (corpus/conformance)
 REGEN=0 ./scripts/cross-encode.sh           # cross-encode / structured    (corpus/structured)
-./scripts/sweep.sh                          # structural sweep, 12 blocking axes
+./scripts/sweep.sh                          # structural sweep, every axis blocking
 ./scripts/run-union.sh                      # union suite                  (corpus/union)
 ./scripts/run-union-deep.sh                 # deep union suite: differential + conformance + chunk + encode (corpus/union-deep)
 python3 scripts/check-ref-codegen.py        # $ref codegen equivalence: schema/ref-forms x 11 targets (sofabgen only, no build)

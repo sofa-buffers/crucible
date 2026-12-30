@@ -61,12 +61,7 @@ AXES = ["wiretype_sweep", "sweep_repeated_id", "sweep_overbound", "sweep_reserve
 # rebuilds back to probe after (the SCHEMA-switch discipline, ground rule 3).
 UNION_AXES = ["wiretype_sweep", "sweep_repeated_id", "sweep_overbound",
               "sweep_reserved_subtype", "sweep_truncation", "sweep_empty_frame",
-              "sweep_tolerance", "sweep_union_canon"]
-# sweep_fixlen_array_subtype (crucible#173) has an emit_union too, but is not in this
-# list yet: the union pass is invoked as one blocking `--union` call (scripts/sweep.sh)
-# with no per-axis report-only split the way the probe pass has, and this axis has not
-# been verified against the union roster at all (crucible#177 blocks even the probe
-# roster from building). Add it here once both are true.
+              "sweep_tolerance", "sweep_union_canon", "sweep_fixlen_array_subtype"]
 
 # The driver roster, read from drivers/roster — the one place it is stated. Built by
 # ./scripts/run.sh already.
