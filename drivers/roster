@@ -76,7 +76,7 @@ kotlin-native      kotlin   native         blocking,limits   drivers/kotlin/buil
 # signaling NaN) via generator#716 plus this repo's walker half; the compiler-version
 # mismatch via the Dockerfile's 2.4.21 pin (crucible#244); and the missing
 # `kotlin-dom-api-compat.klib`, which holds the `org.khronos.webgl` the corelib's
-# `Seq.fp32BitsView` needs (crucible#247 — and Kotlin's partial linkage had deferred that
+# float array code needs (crucible#247 — and Kotlin's partial linkage had deferred that
 # one to run time, so it arrived looking like a corelib bug).
 #
 # It carries `limits` for the same reason the other two Kotlin rows do, and the reason is

@@ -105,9 +105,8 @@ case "$VARIANT" in
         # `org.khronos.webgl` is NOT in the distribution's kotlin-stdlib-js: it lives in
         # kotlin-dom-api-compat, a Maven artifact Gradle resolves for a JS target and the
         # compiler zip does not carry (the image fetches it, see .devcontainer/Dockerfile).
-        # corelib-kotlin-mp needs it since corelib-kotlin-mp#56: `Seq.fp32BitsView` returns
-        # a `Float32Array` view so an fp32 array keeps a signalling NaN's payload on
-        # Kotlin/JS, where a `Float` is a double (G-0046). Without this klib on the path
+        # corelib-kotlin-mp needs it since corelib-kotlin-mp#56: its JS sources read and
+        # write float arrays through typed-array views. Without this klib on the path
         # the symbol stays UNLINKED and Kotlin 2.x's partial linkage defers the failure to
         # RUN time: the driver decodes until the first fp32 array and then dies with
         # `IrLinkageError: ... unlinked class symbol 'org.khronos.webgl/Float32Array'`,
