@@ -33,6 +33,12 @@ Usage:
     gocorpus.py encode <raw-file> <go-file> [--mode M --param P]
     gocorpus.py decode <go-file> <raw-file>
     gocorpus.py decode --first-bytes <go-file> <raw-file> [<args-file>]
+    gocorpus.py seed [--stream] <go-dir> <raw-file-or-dir>...
+    gocorpus.py harvest [--first-bytes] <go-cache-dir> <raw-dir>
+
+`seed` and `harvest` are encode and decode over a whole corpus in ONE process: a python per
+file took 5.6 min for 20 000 files, in each of the nightly's Go steps. Each prints the number
+of files it wrote (`seed`: of distinct inputs).
 
 `decode` (no flag) is strict: exactly one []byte argument, as FuzzProbe's
 corpus entries are — a multi-argument entry there would mean guessing which
@@ -43,6 +49,8 @@ writes each trailing argument's decoded integer value to it, one per line, in
 declaration order (mode, then param), so a caller can print the replay recipe
 without this module needing to know what they mean.
 """
+import hashlib
+import os
 import sys
 
 HEADER = "go test fuzz v1"
@@ -157,8 +165,84 @@ def decode_first_bytes(text: str):
     return payload, extra
 
 
+def _stream_args(data: bytes, sha1: str):
+    """FuzzProbeStream's (mode, param) for a seed: the same three-way sweep as the C seeding in
+    scripts/fuzz.sh (SPLIT at the midpoint, CHUNK=1, CHUNK=7), fixed by the content so a re-run
+    does not re-roll it."""
+    variant = int(sha1[:8], 16) % 3
+    if variant == 0:
+        return 0, min(len(data) // 2, 65535)
+    return 1, 1 if variant == 1 else 7
+
+
+def seed(out_dir: str, sources: list, stream: bool) -> int:
+    """Write every raw input under `sources` as a Go corpus file `seed_<sha1>`, once per
+    content. The name is what tells a seed from a failing input Go wrote there itself."""
+    paths = []
+    for src in sources:
+        if os.path.isdir(src):
+            paths += [os.path.join(src, n) for n in sorted(os.listdir(src))]
+        else:
+            paths.append(src)
+    seen = set()
+    for path in paths:
+        name = os.path.basename(path)
+        if name.startswith(".") or name.endswith(".md") or not os.path.isfile(path):
+            continue
+        with open(path, "rb") as fh:
+            data = fh.read()
+        sha1 = hashlib.sha1(data).hexdigest()
+        if sha1 in seen or (stream and not data):    # CONTRACT rule 4: an empty one is never fed
+            continue
+        seen.add(sha1)
+        m, p = _stream_args(data, sha1) if stream else (None, None)
+        with open(os.path.join(out_dir, f"seed_{sha1[:16]}"), "w") as fh:
+            fh.write(encode(data, m, p))
+    return len(seen)
+
+
+def harvest(cache_dir: str, raw_dir: str, first_bytes: bool) -> int:
+    """Copy the wire bytes of every Go cache entry into `raw_dir`, named by their SHA-1, unless
+    that name is already there. An entry that does not parse is reported and skipped."""
+    new = 0
+    for name in sorted(os.listdir(cache_dir)):
+        path = os.path.join(cache_dir, name)
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path) as fh:
+                text = fh.read()
+            data = decode_first_bytes(text)[0] if first_bytes else decode(text)
+        except (ValueError, IndexError) as e:
+            print(f"gocorpus: skipped {name}: {e}", file=sys.stderr)
+            continue
+        dst = os.path.join(raw_dir, hashlib.sha1(data).hexdigest())
+        if os.path.exists(dst):
+            continue
+        with open(dst, "wb") as fh:
+            fh.write(data)
+        new += 1
+    return new
+
+
+def batch_main(argv):
+    flags = [a for a in argv[1:] if a.startswith("--")]
+    pos = [a for a in argv[1:] if not a.startswith("--")]
+    if argv[0] == "seed" and len(pos) >= 2 and flags in ([], ["--stream"]):
+        print(seed(pos[0], pos[1:], bool(flags)))
+        return 0
+    if argv[0] == "harvest" and len(pos) == 2 and flags in ([], ["--first-bytes"]):
+        print(harvest(pos[0], pos[1], bool(flags)))
+        return 0
+    print("usage: gocorpus.py seed [--stream] <go-dir> <raw-file-or-dir>...\n"
+          "       gocorpus.py harvest [--first-bytes] <go-cache-dir> <raw-dir>", file=sys.stderr)
+    return 2
+
+
 def main():
     argv = sys.argv[1:]
+    if argv and argv[0] in ("seed", "harvest"):
+        return batch_main(argv)
     if not argv or argv[0] not in ("encode", "decode"):
         print(__doc__.strip().splitlines()[-3], file=sys.stderr)
         return 2

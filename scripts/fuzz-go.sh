@@ -67,33 +67,9 @@ sh "$GODIR/build.sh" >/dev/null
 echo "==> [go-fuzz] seeding $TARGET from $(basename "$CORP") + $(basename "$SEEDS_DIR") + findings" >&2
 rm -rf "$SEEDDIR"
 mkdir -p "$SEEDDIR"
-seeded=0
-for f in "$CORP"/* "$SEEDS_DIR"/* "$ROOT"/findings/*/*.bin; do
-    [ -f "$f" ] || continue
-    case "$(basename "$f")" in .gitkeep|*.md) continue ;; esac
-    h=$(sha1sum "$f" | cut -c1-16)
-    [ -f "$SEEDDIR/seed_$h" ] && continue
-    if [ "$STREAM" = "1" ]; then
-        # Same three-way sweep as scripts/fuzz.sh's C seeding (SPLIT at the
-        # midpoint / CHUNK=1 / CHUNK=7), deterministic per file so a re-run
-        # doesn't re-roll it — NOT the same per-file assignment as the C side
-        # (that hashes the whole sha1 in Python; this hashes only its first 8
-        # hex chars in shell arithmetic), which doesn't matter: each engine
-        # only needs to cover the three variants across ITS OWN seed corpus.
-        size=$(wc -c <"$f")
-        [ "$size" -eq 0 ] && continue   # CONTRACT rule 4: never fed at all
-        variant=$(( 0x$(sha1sum "$f" | cut -c1-8) % 3 ))
-        case "$variant" in
-            0) m=0; p=$(( size / 2 )); [ "$p" -gt 65535 ] && p=65535 ;;
-            1) m=1; p=1 ;;
-            2) m=1; p=7 ;;
-        esac
-        python3 "$CONV" encode "$f" "$SEEDDIR/seed_$h" --mode "$m" --param "$p"
-    else
-        python3 "$CONV" encode "$f" "$SEEDDIR/seed_$h"
-    fi
-    seeded=$((seeded + 1))
-done
+SEEDFLAG=""; [ "$STREAM" = "1" ] && SEEDFLAG="--stream"
+# shellcheck disable=SC2086
+seeded=$(python3 "$CONV" seed $SEEDFLAG "$SEEDDIR" "$CORP" "$SEEDS_DIR" "$ROOT"/findings/*/*.bin)
 echo "==> [go-fuzz] $seeded seed(s)" >&2
 
 # --- fuzz -------------------------------------------------------------------
@@ -162,18 +138,11 @@ fi
 
 new=0
 if [ -n "$CACHE" ] && [ -d "$CACHE" ]; then
-    for f in "$CACHE"/*; do
-        [ -f "$f" ] || continue
-        if [ "$STREAM" = "1" ]; then
-            python3 "$CONV" decode --first-bytes "$f" "$tmp/x" 2>/dev/null || continue
-        else
-            python3 "$CONV" decode "$f" "$tmp/x" 2>/dev/null || continue
-        fi
-        h=$(sha1sum "$tmp/x" | cut -d' ' -f1)
-        [ -f "$CORP/$h" ] && continue          # already known, by content
-        cp "$tmp/x" "$CORP/$h"
-        new=$((new + 1))
-    done
+    HARVFLAG=""; [ "$STREAM" = "1" ] && HARVFLAG="--first-bytes"
+    # never fatal, see the note on the harvest above
+    # shellcheck disable=SC2086
+    new=$(python3 "$CONV" harvest $HARVFLAG "$CACHE" "$CORP") || {
+        echo "==> [go-fuzz] WARNING: the harvest failed, see above" >&2; new=0; }
 else
     echo "==> [go-fuzz] WARNING: no fuzz cache under GOCACHE — harvested nothing" >&2
 fi
@@ -182,8 +151,8 @@ echo "==> [go-fuzz] $new new input(s) harvested into $(basename "$CORP")" >&2
 # --- crash artifacts --------------------------------------------------------
 crashes=0
 for f in "$SEEDDIR"/*; do
+    case "${f##*/}" in seed_*) continue ;; esac
     [ -f "$f" ] || continue
-    case "$(basename "$f")" in seed_*) continue ;; esac
     if [ "$STREAM" = "1" ]; then
         out="$CRASH/go-stream-$(basename "$f")"
         if python3 "$CONV" decode --first-bytes "$f" "$out" "$tmp/args" 2>/dev/null; then
