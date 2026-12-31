@@ -14,6 +14,30 @@ superseded; trust `FINDINGS.md` for the current tally.
 
 ---
 
+## 2026-12-31 — Rust steers the fuzzer, and the nightly's time is shared out anew
+
+`scripts/fuzz-rust.sh` runs libFuzzer over the generated Rust code and either corelib
+(crucible#273). Trial, 180 s each against the grown local corpora, no finding:
+
+| variant | schema | edges before -> after | new inputs |
+|---|---|---|---|
+| `rs-no-std` | `probe` | 1812 -> 1891 | 413 |
+| `rs-no-std` | `probe-union-deep` | 2204 -> 2293 | 628 |
+| `rs` | `probe` | 1937 -> 1982 | 407 |
+| `rs` | `probe-union-deep` | 2024 -> 2053 | 648 |
+
+The 2096 distinct inputs agree on the 20 drivers in the round trip, the decoded value and the
+chunked decode, except two in the union corpus: F-0018's embedded NUL, for the first time in a
+string option of a union. Its row is in `results/known-clusters-union.txt` now. On `probe` the
+encode and reuse passes are clean as well.
+
+**Decision: `fuzz_time` goes from 1800 to 600 s and everything else is a share of it.** Six
+scheduled nights (2026-12-22 to 12-30) showed the C engines ending on the coverage they started
+with, the streaming and union ones included. The one jump was between two nights, when the NaN
+change reached the corelibs: new coverage comes from changed code, and a short run sees that.
+C goes from 52 to 25 min, Go from 30 to 20, Rust gets 25, Java stays at 11. No weekly long run:
+the corpus compounds, so the nights together are one.
+
 ## 2026-12-31 — Java steers the fuzzer too
 
 First step of crucible#273: `scripts/fuzz-java.sh` runs Jazzer over corelib-java and the

@@ -141,9 +141,14 @@ A **Java engine** (`scripts/fuzz-java.sh`, Jazzer) runs on both schemas after th
 It fetches the pinned Jazzer release, because the image carries only Jazzer.js, and fails when
 Jazzer reports a finding (`corpus/crashes/java-*`).
 
+**Rust engines** (`scripts/fuzz-rust.sh`, libFuzzer) run last: corelib-rs-no-std on both schemas
+and corelib-rs on `probe`. Each input goes through the whole-buffer and the chunked decode, and
+through `encode()` and the flush-sink encode; a disagreement is a finding, like a panic.
+
 Non-blocking by design: a fresh divergence is expected signal, not a build break —
 triage stays human (the corelibs are other repos; cross-repo auto-filing is a later
-step). `FUZZ_TIME` (default 1800s) is overridable via manual dispatch.
+step). `fuzz_time` (default 600 s) is overridable via manual dispatch; it is the C
+pacemaker's budget, and every other engine gets a share of it (`nightly.yml` lists them).
 
 **A non-blocking step that fails turns the run red at the end.** The fuzz engines and both
 cluster steps are `continue-on-error` — a Go panic is a finding to upload, not a reason to stop
@@ -153,7 +158,7 @@ artifact upload) reads `steps.<id>.outcome`: every failure becomes an error anno
 the job summary, and a red run. The red run is the signal; it still blocks nothing. A new
 `continue-on-error` step without an `id` fails the `catalog` job of `replay.yml`.
 
-**`nightly.yml` is two jobs, and the second one is the oracle.** `fuzz` runs the ten
+**`nightly.yml` is two jobs, and the second one is the oracle.** `fuzz` runs the thirteen
 engines and uploads the grown corpus as `nightly-<run_id>`; `cluster` downloads that
 artifact and runs both cluster steps, uploading its report as `nightly-clusters-<run_id>`.
 They are separate jobs because they were one until 2026-10-13 and the fuzzing grew into the

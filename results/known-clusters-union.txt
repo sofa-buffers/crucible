@@ -9,6 +9,8 @@
 # explained, a FIXED camp is deleted rather than kept, and a driver moving between camps is
 # real movement. Format: <signature>  # <label>
 
+accept@nul-projection:c | accept:cpp,cpp-c-cpp,cpp-c-cpp-dyn,cpp-fixed,csharp,dart,go,java,kotlin-js,kotlin-jvm,kotlin-native,py-cython,py-pure,rust-nostd,rust-nostd-dyn,rust-nostd-h09,rust-std,typescript,zig  # F-0018 — embedded NUL in a string option of a union (`2e 3a 1a 01 00 00 07`: `sparse.b`); the C projection to first-NUL (allowed, policy c-embedded-nul-string-projection)
+
 # --- deleted 2026-10-13, the axis is gone ---------------------------------------------
 # The benign `I` payload rows (java and the Kotlin legs printed `I <partial-hex>` where
 # everyone else printed a bare `I`) were never a family difference — only those drivers
