@@ -32,8 +32,8 @@ on:
   workflow_dispatch:
     inputs:
       fuzz_time:
-        description: 'Pacemaker wall-clock budget (seconds)'
-        default: '1800'
+        description: 'C pacemaker wall-clock budget (seconds); every other engine gets a fraction of it'
+        default: '600'
 
 permissions:
   contents: read
@@ -87,20 +87,24 @@ jobs:
           key: crucible-unioncorpus-${{ github.run_id }}
           restore-keys: crucible-unioncorpus-
 
+      # Budgets, shares of one number T = fuzz_time (default 600 s): C T, the other C and all Go
+      # engines T/2, Java 3T/8 and 3T/4, Rust no_std T twice, Rust std T/2 — about 81 min. T was
+      # 1800 until 2026-12-31, when six nights showed the C engines adding no coverage at all:
+      # what is new comes from code that changed, and that shows within minutes. The corpus
+      # compounds, so the nights together are the long run.
       - name: Fuzz — grow the corpus (C pacemaker + structure-aware mutator)
-        run: FUZZ_TIME=${{ github.event.inputs.fuzz_time || '1800' }} ./scripts/fuzz.sh
+        run: FUZZ_TIME=${{ github.event.inputs.fuzz_time || '600' }} ./scripts/fuzz.sh
 
       # Second steering engine (crucible#273 tracks the next ones). The C pacemaker
       # only explores paths that are complex in C; this steers on corelib-go's own
-      # decoder and feeds its discoveries into the same corpus. Given a quarter of the
-      # C budget because it is the newer engine, not the lesser one — its first run
+      # decoder and feeds its discoveries into the same corpus. Its first run
       # produced two divergence classes the C-grown corpus never reached.
       # Non-blocking: a Go panic here is a crash finding, reported via the artifact
       # upload below, and must not fail the nightly.
       - name: Fuzz — Go coverage engine (second steering engine)
         id: go_engine
         continue-on-error: true
-        run: FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '1800' }} / 4 )) ./scripts/fuzz-go.sh
+        run: FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '600' }} / 2 )) ./scripts/fuzz-go.sh
 
       # Streaming engines (crucible#178). Nothing above ever exercises feed/finish
       # — every fuzz front-end above calls the one-shot decode, so the streaming
@@ -108,19 +112,18 @@ jobs:
       # on the same two engines' chunk-invariance check instead of on coverage
       # over a crash, so a divergence they find is a value/verdict mismatch, not
       # a memory fault (see drivers/c/driver.c's CRUCIBLE_FUZZ_STREAM front-end and
-      # drivers/go/fuzz_test.go's FuzzProbeStream). A quarter of the block-path
-      # engine's own budget each, same as the Go engine above; non-blocking for
+      # drivers/go/fuzz_test.go's FuzzProbeStream). Non-blocking for
       # the same reason: a violation here is a crash finding, reported via the
       # artifact upload below, and must not fail the nightly.
       - name: Fuzz — C streaming engine (feed/finish path)
         id: c_stream
         continue-on-error: true
-        run: FUZZ_STREAM=1 FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '1800' }} / 4 )) ./scripts/fuzz.sh
+        run: FUZZ_STREAM=1 FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '600' }} / 2 )) ./scripts/fuzz.sh
 
       - name: Fuzz — Go streaming engine (feed/finish path)
         id: go_stream
         continue-on-error: true
-        run: FUZZ_TARGET=FuzzProbeStream FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '1800' }} / 4 )) ./scripts/fuzz-go.sh
+        run: FUZZ_TARGET=FuzzProbeStream FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '600' }} / 2 )) ./scripts/fuzz-go.sh
 
       # Union engine. Every engine above fuzzes schema/probe.sofab.yaml, which has NO union,
       # so the union code of every backend was only ever hit by hand-written vectors and
@@ -135,7 +138,7 @@ jobs:
         run: |
           FUZZ_SCHEMA=schema/probe-union-deep.sofab.yaml FUZZ_CORPUS=corpus/interesting-union \
           FUZZ_SEEDS=corpus/union-deep \
-          FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '1800' }} / 4 )) ./scripts/fuzz.sh
+          FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '600' }} / 2 )) ./scripts/fuzz.sh
 
       # The same union schema through the STREAMING target (feed/finish with a chunk or split
       # header): the decode path a real consumer uses, and the one a union's option switch
@@ -148,7 +151,7 @@ jobs:
           FUZZ_STREAM=1 FUZZ_SCHEMA=schema/probe-union-deep.sofab.yaml \
           FUZZ_CORPUS=corpus/interesting-union FUZZ_STREAM_CORPUS=corpus/stream-union \
           FUZZ_SEEDS=corpus/union-deep \
-          FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '1800' }} / 4 )) ./scripts/fuzz.sh
+          FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '600' }} / 2 )) ./scripts/fuzz.sh
 
       # The Go engines on the union schema (scripts/fuzz-go.sh FUZZ_SCHEMA): steered by corelib-go's
       # OWN decoder coverage, which the C pacemaker above never is, into the same union corpus. The
@@ -161,7 +164,7 @@ jobs:
         run: |
           FUZZ_SCHEMA=schema/probe-union-deep.sofab.yaml CORPUS=corpus/interesting-union \
           FUZZ_SEEDS=corpus/union-deep \
-          FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '1800' }} / 4 )) ./scripts/fuzz-go.sh
+          FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '600' }} / 2 )) ./scripts/fuzz-go.sh
 
       - name: Fuzz — union Go streaming engine (deep union schema, feed/finish path)
         id: union_go_stream
@@ -169,7 +172,7 @@ jobs:
         run: |
           FUZZ_TARGET=FuzzProbeStream FUZZ_SCHEMA=schema/probe-union-deep.sofab.yaml \
           CORPUS=corpus/interesting-union FUZZ_SEEDS=corpus/union-deep \
-          FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '1800' }} / 4 )) ./scripts/fuzz-go.sh
+          FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '600' }} / 2 )) ./scripts/fuzz-go.sh
 
       # The Java engine (Jazzer, crucible#273): steered by corelib-java and the generated Java
       # code. Most of its time goes to the union schema, where a trial found twice as much new
@@ -177,7 +180,7 @@ jobs:
       - name: Fuzz — Java engine
         id: java_engine
         continue-on-error: true
-        run: FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '1800' }} / 8 )) ./scripts/fuzz-java.sh
+        run: FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '600' }} * 3 / 8 )) ./scripts/fuzz-java.sh
 
       - name: Fuzz — union Java engine (deep union schema)
         id: union_java
@@ -185,7 +188,28 @@ jobs:
         run: |
           FUZZ_SCHEMA=schema/probe-union-deep.sofab.yaml CORPUS=corpus/interesting-union \
           FUZZ_SEEDS=corpus/union-deep \
-          FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '1800' }} / 4 )) ./scripts/fuzz-java.sh
+          FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '600' }} * 3 / 4 )) ./scripts/fuzz-java.sh
+
+      # The Rust engines (scripts/fuzz-rust.sh, crucible#273). corelib-rs-no-std decodes into
+      # fixed-capacity containers, code no other engine steers by, so it gets the larger share.
+      # One target covers block and streaming, decode and encode, so there is no stream step.
+      - name: Fuzz — Rust no_std engine
+        id: rust_nostd
+        continue-on-error: true
+        run: FUZZ_TIME=${{ github.event.inputs.fuzz_time || '600' }} ./scripts/fuzz-rust.sh rs-no-std
+
+      - name: Fuzz — union Rust no_std engine (deep union schema)
+        id: union_rust_nostd
+        continue-on-error: true
+        run: |
+          FUZZ_SCHEMA=schema/probe-union-deep.sofab.yaml CORPUS=corpus/interesting-union \
+          FUZZ_SEEDS=corpus/union-deep \
+          FUZZ_TIME=${{ github.event.inputs.fuzz_time || '600' }} ./scripts/fuzz-rust.sh rs-no-std
+
+      - name: Fuzz — Rust std engine
+        id: rust_std
+        continue-on-error: true
+        run: FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '600' }} / 2 )) ./scripts/fuzz-rust.sh rs
 
       # The corpus is what the next night compounds on and what `cluster` below consumes, so
       # it is uploaded here, before any oracle runs — a cancellation in `cluster` must not cost

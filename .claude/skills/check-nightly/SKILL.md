@@ -5,7 +5,7 @@ description: Download the latest Crucible nightly fuzzing artifact (grown corpus
 
 # Check the nightly
 
-`nightly.yml` fuzzes for ~45 min, grows `corpus/interesting`, clusters it against
+`nightly.yml` fuzzes, grows `corpus/interesting`, clusters it against
 `results/known-clusters.txt` and uploads everything as an artifact. **The artifact is not
 the finding** — CI only says *"this camp is not in the baseline"*. Turning that into a
 finding (or into "already explained") is this procedure.
@@ -186,7 +186,8 @@ hidden — read camp structure with `CLUSTER=1` rather than trusting a clean com
 
 ## 7. Crashes
 
-Any new file in `corpus/crashes/` (including a Go panic, a `java-crash-*` from Jazzer, and
+Any new file in `corpus/crashes/` (including a Go panic, a `java-crash-*` from Jazzer, a `rust-*` whose panic message says which
+two paths disagreed, and
 `slow-unit-*` from libFuzzer) is a finding candidate: reproduce it locally, minimize, attribute.
 A sanitizer hit is a second net, not the oracle — but it is never noise.
 
