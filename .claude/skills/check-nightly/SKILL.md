@@ -186,7 +186,7 @@ hidden — read camp structure with `CLUSTER=1` rather than trusting a clean com
 
 ## 7. Crashes
 
-Any new file in `corpus/crashes/` (including a Go panic from the second steering engine, and
+Any new file in `corpus/crashes/` (including a Go panic, a `java-crash-*` from Jazzer, and
 `slow-unit-*` from libFuzzer) is a finding candidate: reproduce it locally, minimize, attribute.
 A sanitizer hit is a second net, not the oracle — but it is never noise.
 

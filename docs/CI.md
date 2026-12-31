@@ -137,6 +137,10 @@ hand-written vectors. That corpus has its own cache (its key deliberately does *
 `crucible-corpus-`, which would match the probe corpus's restore prefix), is clustered against a
 roster built for the union schema, and has its own baseline, `results/known-clusters-union.txt`.
 
+A **Java engine** (`scripts/fuzz-java.sh`, Jazzer) runs on both schemas after the C and Go ones.
+It fetches the pinned Jazzer release, because the image carries only Jazzer.js, and fails when
+Jazzer reports a finding (`corpus/crashes/java-*`).
+
 Non-blocking by design: a fresh divergence is expected signal, not a build break —
 triage stays human (the corelibs are other repos; cross-repo auto-filing is a later
 step). `FUZZ_TIME` (default 1800s) is overridable via manual dispatch.
@@ -149,7 +153,7 @@ artifact upload) reads `steps.<id>.outcome`: every failure becomes an error anno
 the job summary, and a red run. The red run is the signal; it still blocks nothing. A new
 `continue-on-error` step without an `id` fails the `catalog` job of `replay.yml`.
 
-**`nightly.yml` is two jobs, and the second one is the oracle.** `fuzz` runs the eight
+**`nightly.yml` is two jobs, and the second one is the oracle.** `fuzz` runs the ten
 engines and uploads the grown corpus as `nightly-<run_id>`; `cluster` downloads that
 artifact and runs both cluster steps, uploading its report as `nightly-clusters-<run_id>`.
 They are separate jobs because they were one until 2026-10-13 and the fuzzing grew into the
