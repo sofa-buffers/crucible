@@ -14,6 +14,26 @@ superseded; trust `FINDINGS.md` for the current tally.
 
 ---
 
+## 2026-12-31 — Java steers the fuzzer too
+
+First step of crucible#273: `scripts/fuzz-java.sh` runs Jazzer over corelib-java and the
+generated Java code, on `probe` and on `probe-union-deep`, and is in the nightly.
+
+Trial against the grown local corpora, about 7.5 million executions, no finding:
+
+| schema | time | Java edges before -> after | new inputs |
+|---|---|---|---|
+| `probe` | 180 s | 906 -> 919 | 73 |
+| `probe-union-deep` | 120 s | 1108 -> 1138 | 250 |
+
+All 323 inputs agree on the 20 drivers, except one in the known embedded-NUL camp. So the corpus
+grown by C and Go already covers nearly all of the Java decoder, and the gain is much smaller
+than Go's was. **Decision: keep it, at an eighth of the C budget on `probe` and a quarter on the
+union schema**, because it costs about 15 minutes of a job with 40 to spare.
+
+A planted exception showed that Jazzer exits 0 with `--keep_going` even after a finding; the
+script counts findings itself.
+
 ## 2026-12-30 — `sweep_fixlen_array_subtype` blocks
 
 The axis (crucible#173: a fixlen array whose element word says string or blob is malformed, never

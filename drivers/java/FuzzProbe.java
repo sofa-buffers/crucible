@@ -1,25 +1,31 @@
-// Jazzer coverage target for the probe decoder (devcontainer; needs the Jazzer
-// jar on the classpath, so build.sh does NOT compile this — it builds only the
-// replay Driver). Exercises the same decode core for coverage-guided fuzzing:
+// Jazzer coverage target for the probe decoder and encoder. Built and run by
+// scripts/fuzz-java.sh; drivers/java/build.sh does NOT compile it, it builds only the
+// replay Driver.
 //
-//   jazzer --cp=build/classes:sofab.jar:jazzer_standalone.jar \
-//          --target_class=crucible.FuzzProbe
-//
-// A rejection is the SofabException the generated decode() declares, and is
-// expected. Anything else thrown — an unchecked exception out of the generated
-// visitor or the corelib — is a finding, so it is not caught. Cross-implementation
-// divergence is caught by the differential comparator, not here.
+// A rejection is the SofabException the generated decode() declares, and is expected.
+// Anything else is a finding and is not caught: an unchecked exception out of the
+// generated visitor or the corelib, or an encode() that refuses a value its own decode
+// accepted (the `E` verdict, oracle/canonical.md). Cross-implementation divergence is
+// caught by the differential run over the grown corpus, not here.
 package crucible;
+
+import java.io.IOException;
 
 import message.Probe;
 import org.sofabuffers.sofab.SofabException;
 
 public final class FuzzProbe {
     public static void fuzzerTestOneInput(byte[] data) {
+        Probe m;
         try {
-            Probe.decode(data);
+            m = Probe.decode(data);
         } catch (SofabException expected) {
-            // malformed (or incomplete) input; not a finding
+            return;   // malformed (or incomplete) input; not a finding
+        }
+        try {
+            m.encode();
+        } catch (IOException e) {   // what encode() declares; SofabException is one
+            throw new AssertionError("encode() refused a value decode() accepted", e);
         }
     }
 }

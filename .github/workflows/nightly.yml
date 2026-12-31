@@ -171,6 +171,22 @@ jobs:
           CORPUS=corpus/interesting-union FUZZ_SEEDS=corpus/union-deep \
           FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '1800' }} / 4 )) ./scripts/fuzz-go.sh
 
+      # The Java engine (Jazzer, crucible#273): steered by corelib-java and the generated Java
+      # code. Most of its time goes to the union schema, where a trial found twice as much new
+      # coverage as on probe. Red when Jazzer reports a finding; non-blocking, like every engine.
+      - name: Fuzz — Java engine
+        id: java_engine
+        continue-on-error: true
+        run: FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '1800' }} / 8 )) ./scripts/fuzz-java.sh
+
+      - name: Fuzz — union Java engine (deep union schema)
+        id: union_java
+        continue-on-error: true
+        run: |
+          FUZZ_SCHEMA=schema/probe-union-deep.sofab.yaml CORPUS=corpus/interesting-union \
+          FUZZ_SEEDS=corpus/union-deep \
+          FUZZ_TIME=$(( ${{ github.event.inputs.fuzz_time || '1800' }} / 4 )) ./scripts/fuzz-java.sh
+
       # The corpus is what the next night compounds on and what `cluster` below consumes, so
       # it is uploaded here, before any oracle runs — a cancellation in `cluster` must not cost
       # the night's fuzzing. results/CLUSTERS.md is deliberately NOT in this artifact: this job
