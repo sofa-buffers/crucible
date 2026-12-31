@@ -38,6 +38,10 @@ change reached the corelibs: new coverage comes from changed code, and a short r
 C goes from 52 to 25 min, Go from 30 to 20, Rust gets 25, Java stays at 11. No weekly long run:
 the corpus compounds, so the nights together are one.
 
+The trial nightly 52939396691 went red on a Go step that had found nothing: `go test` reported its
+own `-fuzztime` deadline as the failure. `fuzz-go.sh` forgives exactly that message and only
+when no failing input was written; a panic or a build error still fails the step.
+
 ## 2026-12-31 — Java steers the fuzzer too
 
 First step of crucible#273: `scripts/fuzz-java.sh` runs Jazzer over corelib-java and the

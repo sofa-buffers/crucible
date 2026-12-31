@@ -105,9 +105,12 @@ echo "==> [go-fuzz] $seeded seed(s)" >&2
 # unanchored `-fuzz=FuzzProbe` also matches `FuzzProbeStream` once that target
 # exists, and `go test` refuses to run ("matches more than one fuzz test").
 echo "==> [go-fuzz] fuzzing $TARGET ${FUZZ_TIME}s (native go test -fuzz, coverage-guided)" >&2
-rc=0
-( cd "$GODIR" && GOFLAGS=-mod=mod GOTOOLCHAIN=local \
-    go test -run '^$' -fuzz="^${TARGET}\$" -fuzztime="${FUZZ_TIME}s" . ) || rc=$?
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+# `|| rc=$?`: under `set -e` a bare failure would leave the group before the status is written
+{ rc=0; ( cd "$GODIR" && GOFLAGS=-mod=mod GOTOOLCHAIN=local \
+    go test -run '^$' -fuzz="^${TARGET}\$" -fuzztime="${FUZZ_TIME}s" . ) 2>&1 || rc=$?
+  echo "$rc" >"$tmp/rc"; } | tee "$tmp/out"
+rc=$(cat "$tmp/rc")
 
 # --- harvest: Go's coverage corpus -> raw bytes -----------------------------
 # Locating Go's per-target fuzz cache must not be able to kill the step. It used
@@ -119,8 +122,6 @@ rc=0
 # announced.
 #
 # The cache layout is $GOCACHE/fuzz/<import path>/<fuzz target>.
-tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-
 GOCACHE_DIR=""
 if GOTOOLCHAIN=local go env GOCACHE >"$tmp/gocache" 2>"$tmp/err"; then
     GOCACHE_DIR=$(cat "$tmp/gocache")
@@ -200,6 +201,18 @@ for f in "$SEEDDIR"/*; do
     fi
 done
 [ "$crashes" -gt 0 ] && echo "==> [go-fuzz] $crashes CRASH artifact(s) -> corpus/crashes/ (a Go panic — or, for $TARGET, a t.Fatalf chunk-invariance violation — is a finding)" >&2
+
+# When -fuzztime runs out, `go test` sometimes reports its own deadline as the failure (nightly
+# 52939396691: "--- FAIL: FuzzProbe" with nothing but "context deadline exceeded" under it, no
+# failing input). That is the normal end of a run. Only exactly that is forgiven: an artifact,
+# or any other line between "--- FAIL" and the closing "FAIL", keeps the step red.
+if [ "$rc" -ne 0 ] && [ "$crashes" -eq 0 ]; then
+    why=$(sed -n '/^--- FAIL/,/^FAIL$/p' "$tmp/out" | sed -e '1d' -e '$d' -e 's/^[[:space:]]*//' -e '/^$/d')
+    if [ "$why" = "context deadline exceeded" ]; then
+        echo "==> [go-fuzz] go test ended on its own deadline, no failing input — not a failure" >&2
+        rc=0
+    fi
+fi
 
 echo "==> [go-fuzz] corpus now $(ls "$CORP" | grep -vc gitkeep) input(s); go test exit $rc" >&2
 echo "==> next: CORPUS=$CORP CLUSTER=1 ./scripts/run.sh   # differential over the grown corpus" >&2
