@@ -6,7 +6,7 @@ as the corelibs churn. See PLAN §10/§12.
 
 | workflow | trigger | blocking? | what it does |
 |---|---|---|---|
-| [`image.yml`](../.github/workflows/image.yml) | `.devcontainer/Dockerfile` change · manual | — | build the 14-toolchain image (incl. the Dart SDK and the Kotlin toolchain — Gradle, kotlinc and Kotlin/Native), push to GHCR |
+| [`image.yml`](../.github/workflows/image.yml) | `.devcontainer/Dockerfile` change · weekly · manual | — | build the 14-toolchain image (incl. the Dart SDK and the Kotlin toolchain — Gradle, kotlinc and Kotlin/Native), push to GHCR |
 | [`replay.yml`](../.github/workflows/replay.yml) | every push to `main` · every PR | **yes** | the catalog + participation checks; one `prepare` job (bootstrap + the prerequisite checks), then six parallel jobs that build the drivers and run every **green** gate |
 | [`nightly.yml`](../.github/workflows/nightly.yml) | 02:42 UTC daily (dispatched late; see below) · manual | no | two jobs: `fuzz` (grow the corpus, upload it) → `cluster` (cluster it against the baselines, upload the report) |
 
@@ -17,8 +17,10 @@ A full run needs every language toolchain **and** its fuzzing framework
 jdk+gradle/kotlinc/kotlin-native, python+atheris/cython) — that is `.devcontainer/Dockerfile`, ~15 min to build. We
 build it **once** here and push `ghcr.io/<owner>/crucible-ci:latest`; the replay and
 nightly jobs then start in that prebuilt container in seconds instead of
-re-installing toolchains every run. The image rebuilds only when the Dockerfile
-changes (or on manual dispatch), with layer caching via `type=gha`.
+re-installing toolchains every run. The image rebuilds when the Dockerfile
+changes (or on manual dispatch), with layer caching via `type=gha`, and every Sunday
+without the cache: several toolchains are installed as "stable" or "latest" and would
+otherwise stay at whatever was current at the last Dockerfile change.
 
 ### One-time setup
 

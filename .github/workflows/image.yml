@@ -17,6 +17,11 @@ on:
   push:
     branches: [main]
     paths: ['.devcontainer/Dockerfile']
+  # Several toolchains are installed as "stable" or "latest" (Rust, Dart, Node, the apt
+  # packages) and move without a change here. Weekly, from scratch: the layer cache would
+  # hand back the old ones.
+  schedule:
+    - cron: '17 20 * * 0'
   workflow_dispatch:
 
 permissions:
@@ -58,6 +63,8 @@ jobs:
           context: .devcontainer
           file: .devcontainer/Dockerfile
           push: true
+          pull: true
+          no-cache: ${{ github.event_name == 'schedule' }}
           tags: ghcr.io/sofa-buffers/crucible-ci:latest
           # cache the ~2-3 GB toolchain layers between builds (needs Buildx, above)
           cache-from: type=gha
