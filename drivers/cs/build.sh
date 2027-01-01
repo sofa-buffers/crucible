@@ -36,14 +36,13 @@ cp "$HERE/Driver.cs" "$BUILD/Driver.cs"   # only the replay driver (not Fuzz.cs)
 # assembly ordering error (CS0006). This also keeps build output out of the
 # vendored source's bin/.
 #
-# corelib-cs multi-targets (<TargetFrameworks>net9.0;net10.0</TargetFrameworks>,
-# corelib-cs#41) so consumers on either runtime build; `dotnet build` restores and
-# builds *every* TFM in that list and fails on whichever the installed SDK lacks
-# (net10.0 on a .NET 9 image — NETSDK1045). `-f net9.0` does not help: restore
-# still evaluates the full TargetFrameworks list. Override the property so only the
-# matching TFM is seen at all. The driver (below) targets net9.0; bump both when the
-# CI/devcontainer image gains a newer SDK.
-CS_TFM="${CS_TFM:-net9.0}"
+# corelib-cs multi-targets, and `dotnet build` restores and builds *every* TFM in
+# that list, failing on whichever the installed SDK lacks (NETSDK1045). `-f` does
+# not help: restore still evaluates the full TargetFrameworks list. Override the
+# property so one TFM is seen at all: the one of the installed SDK, for the corelib
+# and the driver alike.
+SDK=$(dotnet --version)
+CS_TFM="${CS_TFM:-net${SDK%%.*}.0}"
 echo "==> [cs] building corelib-cs assembly ($CS_TFM)" >&2
 dotnet build "$COREPROJ" -c Release -p:TargetFrameworks="$CS_TFM" -o "$BUILD/corelib" --nologo -v quiet >&2
 
@@ -53,7 +52,7 @@ cat > "$BUILD/Crucible.csproj" <<EOF
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>$CS_TFM</TargetFramework>
     <AssemblyName>Crucible</AssemblyName>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>

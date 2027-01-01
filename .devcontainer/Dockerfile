@@ -14,18 +14,18 @@ ENV DEBIAN_FRONTEND=noninteractive
 #                                — the C/C++ PACEMAKER driver and the coverage motor
 #   build-essential cmake gcc  gcc path for the persistent replay drivers (no clang
 #                                needed just to run the differential loop)
-#   go (official 1.25.x)       Go target + native `go test -fuzz`
+#   go (official 1.27.x)       Go target + native `go test -fuzz`
 #   (rustup) + cargo-fuzz      Rust target (corelib-rs / rs-no-std) — libFuzzer-based
 #                              (+ rust-analyzer component for editor/LSP)
 #   default-jdk + maven        Java target; Jazzer is fetched per build
 #   temurin 21 + gradle        Kotlin Multiplatform target (corelib-kotlin-mp) — Gradle
 #     + kotlinc                  builds the corelib, kotlinc the driver, Jazzer fuzzes
 #     + kotlin-native            the JVM target. JDK 21 is the image's JAVA_HOME: Gradle
-#                                8.x does not run on Ubuntu 26.04's default JDK 25. The
+#                                8.x did not run on Ubuntu 26.04's default JDK 25. The
 #                                driver has two legs (jvm, linuxX64), so the native
 #                                compiler is here too — kotlinc has no native front-end.
 #   python3 + venv + atheris   Python target + Atheris (libFuzzer for CPython)
-#   (dotnet 9) + SharpFuzz     C# target (corelib-cs)
+#   (dotnet 10) + SharpFuzz    C# target (corelib-cs)
 #   (nodejs) + @jazzer.js      TypeScript target (corelib-ts)
 #   (zig tarball)              Zig target (corelib-zig) — built-in fuzzing is young,
 #                                the driver may fall back to libFuzzer via C interop
@@ -58,8 +58,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # corelib-kotlin-mp is a Kotlin Multiplatform library driven by Gradle, which needs
 # three things the Java target did not:
 #
-#   * a JDK Gradle can RUN on. Ubuntu 26.04's `default-jdk` is JDK 25, and Gradle
-#     8.14 — the version that repo's wrapper pins — refuses to start on it. Temurin
+#   * a JDK Gradle can RUN on. Ubuntu 26.04's `default-jdk` is JDK 25, and Gradle 8
+#     — the version that repo's wrapper pinned at first — refused to start on it. Temurin
 #     21 is the LTS its own devcontainer and CI leg use, and it becomes the whole
 #     image's JAVA_HOME rather than a second JDK on the side: corelib-java compiles
 #     to release 17, so the Java driver does not notice 25 -> 21, and Jazzer — the
@@ -90,6 +90,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # first build (~2 GB); KONAN_DATA_DIR parks that cache in the image instead of the
 # mounted workspace, and zlib/ncurses above are what that toolchain links against.
 # Kotlin/JS reuses the Node.js installed further down.
+# renovate: datasource=gradle-version depName=gradle
+ARG GRADLE_VERSION=9.9.4
+# renovate: datasource=github-releases depName=JetBrains/kotlin extractVersion=^v(?<version>.+)$
+ARG KOTLIN_VERSION=2.5.0
 ENV JAVA_HOME=/opt/java-current \
     KONAN_DATA_DIR=/opt/konan \
     PATH=/opt/java-current/bin:/opt/kotlinc/bin:$PATH
@@ -102,11 +106,9 @@ RUN mkdir -p -m 755 /etc/apt/keyrings \
     && apt-get update && apt-get install -y --no-install-recommends temurin-21-jdk \
     && rm -rf /var/lib/apt/lists/* \
     && ln -sfn "/usr/lib/jvm/temurin-21-jdk-$(dpkg --print-architecture)" /opt/java-current \
-    && GRADLE_VERSION=8.14.5 \
     && curl -fsSL -o /tmp/gradle.zip "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip" \
     && unzip -q /tmp/gradle.zip -d /opt && rm /tmp/gradle.zip \
     && ln -sfn "/opt/gradle-${GRADLE_VERSION}/bin/gradle" /usr/local/bin/gradle \
-    && KOTLIN_VERSION=2.5.0 \
     && curl -fsSL -o /tmp/kotlinc.zip "https://github.com/JetBrains/kotlin/releases/download/v${KOTLIN_VERSION}/kotlin-compiler-${KOTLIN_VERSION}.zip" \
     && unzip -q /tmp/kotlinc.zip -d /opt && rm /tmp/kotlinc.zip \
     # kotlin-dom-api-compat, beside the stdlib klib the zip does carry. It holds
@@ -142,8 +144,7 @@ RUN mkdir -p -m 755 /etc/apt/keyrings \
 # provisions a SECOND distribution beside this one whenever the corelib asks for a
 # Kotlin it does not have, which is why build.sh takes the newest it finds rather than
 # the first (it picked 2.4.10 over 2.4.21 until 2026-10-12).
-RUN KOTLIN_VERSION=2.5.0 \
-    && case "$(uname -m)" in \
+RUN case "$(uname -m)" in \
          x86_64)  KN_HOST=linux-x86_64 ;; \
          aarch64) KN_HOST=linux-aarch64 ;; \
          *) echo "no Kotlin/Native prebuilt for $(uname -m)" >&2; exit 1 ;; \
@@ -168,22 +169,23 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
     && rustc --version && cargo fuzz --version && rust-analyzer --version
 
 # --- Go (official toolchain) --------------------------------------------------
-# Matches the version corelib-go's generated go.mod pins; native fuzzing is the
-# Go coverage engine (`go test -fuzz`).
+# Native fuzzing is the Go coverage engine (`go test -fuzz`).
+# renovate: datasource=golang-version depName=go
+ARG GO_VERSION=1.27.5
 ENV PATH=/usr/local/go/bin:$PATH
-RUN GO_VERSION=1.25.11 && ARCH="$(dpkg --print-architecture)" \
+RUN ARCH="$(dpkg --print-architecture)" \
     && curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-${ARCH}.tar.gz" -o /tmp/go.tgz \
     && tar -C /usr/local -xzf /tmp/go.tgz \
     && rm /tmp/go.tgz \
     && go version
 
-# --- .NET SDK 9 + SharpFuzz ---------------------------------------------------
+# --- .NET SDK 10 + SharpFuzz --------------------------------------------------
 ENV DOTNET_ROOT=/usr/local/dotnet \
     DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
     PATH=/usr/local/dotnet:/root/.dotnet/tools:$PATH
 RUN curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh \
     && chmod +x /tmp/dotnet-install.sh \
-    && /tmp/dotnet-install.sh --channel 9.0 --install-dir /usr/local/dotnet \
+    && /tmp/dotnet-install.sh --channel 10.0 --install-dir /usr/local/dotnet \
     && rm /tmp/dotnet-install.sh \
     && dotnet tool install --global SharpFuzz.CommandLine \
     && dotnet --version
