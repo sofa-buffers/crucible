@@ -25,8 +25,11 @@ of what follows** (§6.2), so INVALID dominates INCOMPLETE — expect `R`, per t
 a driver that instead allocates per the declared length is an amplification/DoS finding
 (the F-0013 precedent) — caught by the comparator's per-driver timeout.
 
-Report-only first (ground rule 4); promote to blocking once green or every divergence
-is a catalogued finding.
+**Where two rules meet** (crucible#206, crucible#207). Three further groups, each a place
+where a finding sat between two axes that were both correct: a fixlen payload made of varint
+continuation bytes ahead of a truncated field (F-0056), an overlong varint inside a skipped
+array whose count outruns the input (F-0053), and an over-index wrapper element cut inside
+its `fixlen_word` (F-0043).
 
 Usage: python3 engine/structured/sweep_framing.py [out_dir]   (default corpus/framing-sweep)
 """
@@ -36,7 +39,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from gen import (  # noqa: E402
-    varint, WT_U, WT_FIX, WT_ARR_U, WT_SEQ_BEG, WT_SEQ_END, FL_STRING,
+    varint, WT_U, WT_FIX, WT_ARR_U, WT_ARR_S, WT_ARR_FIX, WT_SEQ_BEG, WT_SEQ_END,
+    FL_FP32, FL_FP64, FL_STRING, FL_BLOB,
     hdr, scalar_u, fixlen,
 )
 
@@ -45,6 +49,112 @@ OVER_CEIL = 1 << 31             # over ID_MAX, and over FIXLEN_MAX/ARRAY_MAX on 
 UNKNOWN_ID_A = 50               # ids absent from schema/probe.sofab.yaml (max real id is 201)
 UNKNOWN_ID_B = 51
 END = bytes([WT_SEQ_END])
+
+
+def continuation_payloads(add):
+    """F-0056: a fixlen payload whose every byte has bit 7 set, then a truncated field.
+
+    A reader that seeks back into such a payload and parses it as a header sees a varint
+    longer than 10 bytes and reports INVALID. The payload is valid data, so the truncated
+    message is INCOMPLETE and the finished one is accepted. At 12+ payload bytes the run is
+    over §4.1.3's bound; `term4` clears bit 7 in every fourth byte, which ends the run and
+    is the control.
+    """
+    def arr_fix(fid, subtype, width, payload):
+        return (hdr(fid, WT_ARR_FIX) + varint(len(payload) // width)
+                + varint((width << 3) | subtype) + payload)
+
+    runs = {"80": b"\x80" * 4, "ff": b"\xff" * 4,
+            "80_term4": b"\x80\x80\x80\x00", "ff_term4": b"\xff\xff\xff\x7f"}
+    # (position, enclosing ids, an id for the trailing field that is skipped there, builder)
+    spots = [
+        ("fp32_arr", (100, 10), 5, lambda p: arr_fix(0, FL_FP32, 4, p * 3)),
+        ("fp64_arr", (100, 10), 5, lambda p: arr_fix(1, FL_FP64, 8, p * 4)),
+        ("blob_elem", (201,), 1, lambda p: fixlen(0, FL_BLOB, p * 3)),
+        # skipped, by an unknown id and by a wire type the schema contradicts (§7.3). A
+        # skipped string is not UTF-8 checked (§6.4), so these bytes are legal in it.
+        ("unknown_str", (), UNKNOWN_ID_B, lambda p: fixlen(UNKNOWN_ID_A, FL_STRING, p * 3)),
+        ("unknown_blob", (), UNKNOWN_ID_B, lambda p: fixlen(UNKNOWN_ID_A, FL_BLOB, p * 3)),
+        ("unknown_fp32_arr", (), UNKNOWN_ID_B,
+         lambda p: arr_fix(UNKNOWN_ID_A, FL_FP32, 4, p * 3)),
+        ("mistyped_blob", (), UNKNOWN_ID_B, lambda p: fixlen(0, FL_BLOB, p * 3)),
+    ]
+    cases = [(f"{spot}_{run}", path, tail_id, build(p))
+             for spot, path, tail_id, build in spots for run, p in runs.items()]
+    # A string that is read must be UTF-8: U+00E9 is c3 a9, bit 7 set in both bytes.
+    text = "\u00e9".encode("utf-8") * 6
+    cases += [("str_utf8", (10,), 4, fixlen(2, FL_STRING, text)),
+              ("str_elem_utf8", (200,), 1, fixlen(0, FL_STRING, text))]
+
+    for name, path, tail_id, field in cases:
+        head = b"".join(hdr(i, WT_SEQ_BEG) for i in path) + field
+        add(f"cont_{name}_complete", head + END * len(path), "accept")
+        # cut inside the next header, and after the count of a next array
+        add(f"cont_{name}_trunc_header", head + b"\x8a", "incomplete")
+        add(f"cont_{name}_trunc_array", head + hdr(tail_id, WT_ARR_S) + varint(5),
+            "incomplete")
+
+
+def overlong_in_skipped_array(add):
+    """F-0053: an element varint that is already INVALID (§4.1.3), in a skipped array that
+    declares more elements than there are bytes left.
+
+    "Not enough bytes for `count` elements" is no verdict: the bytes that did arrive prove
+    the message malformed, and INVALID wins (§5.2.3). A schema bound would reject a
+    *declared* array first and hide the order, so every position here is skipped.
+    """
+    bad = {"11_bytes": b"\x80" * 10,                  # a tenth continuation flag: > 10 bytes
+           "bit_64": b"\xff" * 9 + b"\x02"}           # payload at bit position >= 64
+    spots = [("unknown", (), UNKNOWN_ID_B), ("mistyped", (), 0),
+             ("in_struct", (10,), 4), ("in_unknown_seq", (UNKNOWN_ID_A,), 0)]
+    for spot, path, fid in spots:
+        head = b"".join(hdr(i, WT_SEQ_BEG) for i in path)
+        for sign, wt in (("u", WT_ARR_U), ("s", WT_ARR_S)):
+            for good in (0, 2):                       # well-formed elements before the bad one
+                lead = b"\x01" * good
+                for why, elem in bad.items():
+                    # the last count the bytes on hand could satisfy, the first they
+                    # could not, and one far past it
+                    for count in (good + 10, good + 11, 1000):
+                        add(f"skiparr_{spot}_{sign}_lead{good}_{why}_n{count}",
+                            head + hdr(fid, wt) + varint(count) + lead + elem, "reject")
+            # controls: nine continuation bytes prove nothing yet, a short array is merely
+            # truncated, and the count alone is no problem
+            add(f"skiparr_{spot}_{sign}_unfinished_ctl",
+                head + hdr(fid, wt) + varint(11) + b"\x80" * 9, "incomplete")
+            add(f"skiparr_{spot}_{sign}_short_ctl",
+                head + hdr(fid, wt) + varint(11) + b"\x01" * 5, "incomplete")
+            add(f"skiparr_{spot}_{sign}_complete_ctl",
+                head + hdr(fid, wt) + varint(11) + b"\x01" * 11 + END * len(path), "accept")
+
+
+def over_index_cut_in_word(add):
+    """F-0043, one byte finer: an over-index wrapper element, cut inside its `fixlen_word`.
+
+    §4.1.1 settles this case by name. The subtype bits are fixed by the word's first byte,
+    but an unfinished varint has no value, so the element is not yet known to be one and
+    the message is INCOMPLETE. The verdict turns INVALID with the word's last byte.
+    """
+    for name, wrapper, subtype in (("str", 200, FL_STRING), ("blob", 201, FL_BLOB)):
+        head = hdr(wrapper, WT_SEQ_BEG)
+        word = varint((40 << 3) | subtype)            # two bytes, and within maxlen 64
+        assert len(word) == 2
+        over, last = hdr(5, WT_FIX), hdr(4, WT_FIX)   # the schema's count is 5
+        add(f"overidx_{name}_cut_before_word", head + over, "incomplete")
+        add(f"overidx_{name}_cut_in_word", head + over + word[:1], "incomplete")
+        add(f"overidx_{name}_cut_after_word", head + over + word, "reject")
+        # the same word spelled non-minimally (§4.1.2), cut before its last byte
+        padded = bytes([word[0], word[1] | 0x80, 0x80, 0x00])
+        add(f"overidx_{name}_cut_in_padded_word", head + over + padded[:3], "incomplete")
+        add(f"overidx_{name}_cut_after_padded_word", head + over + padded, "reject")
+        # a word that is itself over 64 bits is INVALID at any index
+        add(f"overidx_{name}_overlong_word", head + over + b"\x80" * 10, "reject")
+        # the last legal index, same cuts
+        add(f"overidx_{name}_idx4_cut_in_word_ctl", head + last + word[:1], "incomplete")
+        add(f"overidx_{name}_idx4_cut_after_word_ctl", head + last + word, "incomplete")
+    # §4.1.1's other example: a reserved subtype in a word that has not ended
+    add("reserved_subtype_cut_in_word", hdr(UNKNOWN_ID_A, WT_FIX) + b"\xc5", "incomplete")
+    add("reserved_subtype_cut_after_word", hdr(UNKNOWN_ID_A, WT_FIX) + b"\xc5\x02", "reject")
 
 
 def emit(out_dir):
@@ -145,6 +255,10 @@ def emit(out_dir):
     # over the ceiling on *every* profile. `ID_MAX` and `MAX_DEPTH` are fixed
     # format-wide, which is why only those two can be — and now are — swept at their
     # boundary.
+
+    continuation_payloads(add)
+    overlong_in_skipped_array(add)
+    over_index_cut_in_word(add)
 
     for name, data, _ in vectors:
         with open(os.path.join(out_dir, name), "wb") as fh:

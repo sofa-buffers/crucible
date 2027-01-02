@@ -8,8 +8,8 @@ independent things the plain differential cannot:
      disagreement is a divergence (the classic oracle; a finding).
   2. **Conformance** — does the agreed behaviour match what the spec requires for
      that vector? `expect=reject` means every driver MUST emit `R`; `expect=accept`
-     MUST be `A`. A *family-wide* wrong answer (the whole roster uniformly accepts an
-     over-bound value) is **agreement-green but conformance-red** — invisible to a
+     MUST be `A`, `incomplete` MUST be `I`. A *family-wide* wrong answer (the whole
+     roster uniformly accepts an over-bound value) is **agreement-green but conformance-red** — invisible to a
      differential-only oracle, and exactly the gap a "must reject" sweep exists to
      catch.
 
@@ -116,6 +116,9 @@ def run_axis(name, emitter="emit", conform=True):
         # a prefix of a valid message is A (complete) or I (incomplete), never R
         elif exp == "not_reject" and v == "R":
             conformance.append((fn, "prefix of a valid message emitted R (INVALID)"))
+        # cut inside a construct, with nothing malformed before the cut: I and nothing else
+        elif exp == "incomplete" and v != "I":
+            conformance.append((fn, f"expected I, all {len(DRIVERS)} emit {v}"))
         # `identity` — the vector IS the canonical form: accept AND re-encode to exactly
         # the input bytes. This pins a rule where the twin approach cannot: `same:` only
         # compares two re-encodes, so a rule that both sides violate the same way (a

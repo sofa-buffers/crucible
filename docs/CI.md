@@ -200,13 +200,6 @@ was when it *started*, so a fix that lands during the run is not in it.
 
 ## Follow-ups
 
-- **Build reuse:** `replay` runs its gates (seeds / regression / conformance /
-  structured via `cross-encode.sh` / union / limits / structural sweep / materialized)
-  as separate steps, rebuilding the whole roster each time — so the gate pays the build
-  once per step. A build-once → compare-many-corpora mode would cut it to one build.
-  The two streaming gates (`run-chunked.sh`, `run-encode.sh`) each pay a build too: since
-  2026-08-16 they derive their participants from the roster + `meta` (`roster.sh caps`),
-  and both run a full roster — fourteen and fifteen drivers.
 - **Cross-repo auto-annotation:** have `nightly` open/annotate issues on the owning
   corelib/generator repos (needs a PAT with `issues:write`), instead of only
   uploading artifacts.

@@ -14,6 +14,27 @@ superseded; trust `FINDINGS.md` for the current tally.
 
 ---
 
+## 2027-01-02 — Three gaps between sweep axes, and a fuller flush sweep for go
+
+`sweep_framing` goes from 22 to 250 vectors, all green on the 20 drivers on the first run. The
+new groups sit where two rules meet, which is where three earlier findings came from:
+
+- `cont_*` (crucible#206): a fixlen payload whose every byte has bit 7 set, ahead of a truncated
+  field. F-0056 was a reader that parsed such a payload as a varint.
+- `skiparr_*` (crucible#207): an overlong varint in a skipped array whose count outruns the
+  input (F-0053).
+- `overidx_*` (crucible#207): an over-index wrapper element cut inside its `fixlen_word` (F-0043).
+  CORELIB_PLAN §4.1.1 now settles it: `INCOMPLETE` until the word ends. F-0043's write-up had
+  called the opposite answer correct and says so now.
+
+`sweep_run.py` gained the expectation `incomplete` (the verdict must be `I`), because
+`not_reject` would also pass a family that accepts a cut message.
+
+The encode gate swept one flush size for go, the port with the highest `MIN_OUTPUT_BUFFER`; it is
+four now (20, 21, 31, 40; crucible#215). No mismatch.
+
+crucible#216 is closed: `SKIP_BUILD` and the parallel jobs of `replay.yml` did what it asked for.
+
 ## 2027-01-02 — The nightly feeds the fuzzed corpora in pieces
 
 Two steps in the nightly's `cluster` job run `run-chunked.sh --modes chunk,scrub` over the grown

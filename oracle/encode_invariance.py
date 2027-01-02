@@ -55,6 +55,10 @@ BUILDERS = {name: builder for name, builder, _, _, _ in roster.rows(roster.gate_
 # its sweep at all (see flush_sizes).
 FLUSH_SIZES = (1, 2, 3, 5, 8, 16)
 
+# At least this many sizes for every port. A high floor excludes the standard sizes, and the
+# port with the highest floor would get the thinnest sweep (crucible#215).
+MIN_SWEPT = 4
+
 ALL_SURFACES = ("new", "to", "stream")
 
 
@@ -71,12 +75,17 @@ def flush_sizes(minbuf):
     * **below it**, a buffer MUST be refused where it is handed over.
 
     The declaration itself is always included, even when it is not one of the standard
-    sizes. That is what keeps the sweep honest for a port with a high floor: it is
+    sizes, and a high floor gets extra sizes up to MIN_SWEPT. That is what keeps the sweep honest for a port with a high floor: it is
     walked across a buffer boundary at its own minimum, so the sweep can never be empty
     and "every size was inapplicable" — the shape that let corelib-ts#94 sit behind a
     green gate — cannot recur by construction.
     """
-    return tuple(sorted({minbuf} | {n for n in FLUSH_SIZES if n > minbuf}))
+    sizes = {minbuf} | {n for n in FLUSH_SIZES if n > minbuf}
+    if len(sizes) < MIN_SWEPT:
+        # one past the floor, an odd size between, and twice the floor: three more offsets
+        # at which the boundary can fall
+        sizes |= {minbuf + 1, (minbuf + minbuf // 2) | 1, 2 * minbuf}
+    return tuple(sorted(sizes))
 
 
 # Same cap, same reason as chunk_invariance.FEED_TIMEOUT: one run carries the whole
