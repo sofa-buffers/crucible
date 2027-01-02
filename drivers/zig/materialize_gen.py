@@ -113,9 +113,9 @@ def _emit_leaf(em, kind, expr):
 
 
 def _emit_array(em, elem, expr):
-    """A `count: N` native array: iterate the elements it actually carries.
+    """A `maxcount: N` native array: iterate the elements it actually carries.
 
-    `count` is a capacity, not a length (MESSAGE_SPEC §3), so the generated
+    `maxcount` is a capacity, not a length (MESSAGE_SPEC §3), so the generated
     holder is a `FixedArray(T, N)` — N slots of inline capacity plus the length —
     and the value is `.slice()`, i.e. `items[0..len]`. Walking `items` whole
     would materialize the spare capacity as trailing default elements and turn

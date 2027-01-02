@@ -84,8 +84,7 @@ def extras_of(d):
 
 class _Yaml12(yaml.SafeLoader):
     """PyYAML resolves `on`/`off`/`yes`/`no` as booleans (YAML 1.1); sofabgen's yaml.v3 reads
-    them as strings — and a field may well be named `on` (the generator README's whole-field
-    example is). Only `true`/`false` are booleans here, as there."""
+    them as strings — and a field may well be named `on`. Only `true`/`false` are booleans here, as there."""
 
 
 _Yaml12.yaml_implicit_resolvers = {k: [(t, r) for t, r in v if t != "tag:yaml.org,2002:bool"]
@@ -207,7 +206,12 @@ def dereferenced(doc, extras):
                 target = target[part]
             return walk(target, f, depth + 1)
         if isinstance(node, dict):
-            return {k: walk(v, cur, depth) for k, v in node.items()}
+            out = {k: walk(v, cur, depth) for k, v in node.items()}
+            named = out.get("type")
+            if isinstance(named, dict) and "id" not in named:   # a named type: its keys, then the field's
+                del out["type"]
+                out = {**named, **out}
+            return out
         if isinstance(node, list):
             return [walk(v, cur, depth) for v in node]
         return node
@@ -288,8 +292,6 @@ def correspondences(ref_doc, inl_doc, extras):
                     field(spec, i[k], rpath + [k], ipath + [k], cur)
 
     def field(r, i, rpath, ipath, cur):
-        while _lone_ref(r):                            # a whole-field copy: follow it to the field
-            r, _, cur = resolve(_lone_ref(r), cur)
         if not (isinstance(r, dict) and isinstance(i, dict)):
             return
         for key in ("fields", "oneof", "enum", "bits"):

@@ -85,7 +85,7 @@ limit-mode fourth and one that is not about the decode at all:
 | `E <class>` | the decode **accepted**, and re-encoding that value was **refused** — one implementation contradicting itself |
 
 Disagreeing on which verdict applies is a finding, and an `E` is a finding on its own:
-since generator#656 an encoder refuses a value past a declared `count`/`maxlen`/width
+since generator#656 an encoder refuses a value past a declared `maxcount`/`maxlen`/width
 instead of writing or clamping it, so a driver answering `E` either accepted a value its
 own schema forbids or refuses one it allows. Every driver agreeing would not make that
 right, so it is checked per line rather than by comparison. The comparator is

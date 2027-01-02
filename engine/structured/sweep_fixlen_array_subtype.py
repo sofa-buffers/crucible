@@ -7,7 +7,7 @@ A scalar `fixlen` field's `fixlen_word` may legally carry subtype `string` (0x2)
 may not: CORELIB_PLAN §4.8 admits only `fp32`/`fp64` there, so `string`/`blob` (and the
 reserved range `sweep_reserved_subtype.py` already covers) make the field malformed
 regardless of the schema, at the word — §4.8.1 step 3, ahead of any schema check
-(step 4's §7.3 mistyped-field skip, and the array's own `count` bound). §5.2.2 lists
+(step 4's §7.3 mistyped-field skip, and the array's own `maxcount` bound). §5.2.2 lists
 it explicitly: *"a fixlen array whose fixlen_word subtype is not fp32/fp64"*.
 
 The failure this axis exists to catch is specific: a decoder that lets `string`/`blob`

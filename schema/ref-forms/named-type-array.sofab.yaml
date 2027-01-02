@@ -1,0 +1,21 @@
+# form: type: {$ref} to a $defs type that is an array, and as an array's element type
+# expect: equivalent
+#
+# Document 1 uses $ref; document 2 is the same message with every $ref written out.
+version: 1
+$defs:
+  type:
+    Cell: { type: i16 }
+    Row:  { type: array, maxcount: 3, items: { type: { $ref: '#/$defs/type/Cell' } } }
+messages:
+  probe:
+    payload:
+      row:  { id: 1, type: { $ref: '#/$defs/type/Row' }, default: [1, 2] }
+      grid: { id: 2, type: array, maxcount: 2, items: { type: { $ref: '#/$defs/type/Row' } } }
+---
+version: 1
+messages:
+  probe:
+    payload:
+      row:  { id: 1, type: array, maxcount: 3, items: { type: i16 }, default: [1, 2] }
+      grid: { id: 2, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: i16 } } }

@@ -1,0 +1,15 @@
+# form: type: {$ref} to a $defs type of another file
+# expect: equivalent
+#
+# Document 1 uses $ref; document 2 is the same message with every $ref written out.
+version: 1
+messages:
+  probe:
+    payload:
+      level: { id: 1, type: { $ref: 'shared.defs.yaml#/$defs/type/Level' }, default: 4 }
+---
+version: 1
+messages:
+  probe:
+    payload:
+      level: { id: 1, type: u8, default: 4 }

@@ -58,27 +58,28 @@ messages:
       pts:
         id: 9
         type: array
+        maxcount: 3
         items:
           type: struct
-          count: 3
           fields: {x: {id: 0, type: i32, default: 7}, y: {id: 1, type: i32}}
       cs:
         id: 10
         type: array
-        items: {type: enum, count: 4, enum: {R: 0, G: 1, B: 2}}
+        maxcount: 4
+        items: {type: enum, enum: {R: 0, G: 1, B: 2}}
       fs:
         id: 11
         type: array
+        maxcount: 2
         items:
           type: bitfield
-          count: 2
           bits: {r: {pos: 0}, w: {pos: 1, default: true}, x: {pos: 2}}
       us:
         id: 12
         type: array
+        maxcount: 2
         items:
           type: union
-          count: 2
           default_id: 2
           oneof:
             num: {id: 0, type: u16, default: 5}
@@ -90,12 +91,12 @@ messages:
       grid:
         id: 13
         type: array
+        maxcount: 2
         items:
           type: array
-          count: 2
+          maxcount: 2
           items:
             type: struct
-            count: 2
             fields: {x: {id: 0, type: i32, default: 7}, y: {id: 1, type: i32}}
       chain:
         id: 14
@@ -175,20 +176,21 @@ messages:
       cs2:
         id: 22
         type: array
-        items: {type: enum, count: 2, enum: {R: 0, G: 1, B: 2}}
+        maxcount: 2
+        items: {type: enum, enum: {R: 0, G: 1, B: 2}}
       fs2:
         id: 23
         type: array
+        maxcount: 3
         items:
           type: bitfield
-          count: 3
           bits: {r: {pos: 0}, w: {pos: 1, default: true}, x: {pos: 2}}
       us2:
         id: 24
         type: array
+        maxcount: 3
         items:
           type: union
-          count: 3
           default_id: 0
           oneof:
             num: {id: 0, type: u16, default: 5}
@@ -243,7 +245,8 @@ messages:
         default:
         - 1
         - 2
-        items: {type: enum, count: 4, enum: {R: 0, G: 1, B: 2}}
+        maxcount: 4
+        items: {type: enum, enum: {R: 0, G: 1, B: 2}}
       deep:
         id: 31
         type: struct

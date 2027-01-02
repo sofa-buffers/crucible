@@ -1,10 +1,10 @@
 # Crucible limit-mode message — the "unbounded" probe (crucible#10 / generator#102).
 #
-# The full-scale schema/probe.sofab.yaml bounds every field (array `count`,
+# The full-scale schema/probe.sofab.yaml bounds every field (array `maxcount`,
 # string/blob `maxlen`), so the receiver-side decode limits (`max_dyn_*`) can never
 # trip on it — those caps apply ONLY to schema-*unbounded* fields. This variant
 # carries one of each unbounded kind so the caps are reachable:
-#   - a count-less array   -> max_dyn_array_count
+#   - an array, no maxcount -> max_dyn_array_count
 #   - a maxlen-less string -> max_dyn_string_len
 #   - a maxlen-less blob   -> max_dyn_blob_len
 #
@@ -19,7 +19,7 @@ version: 1
 messages:
   probe:
     summary: |
-      The unbounded-field probe for limit mode: one count-less array, one
+      The unbounded-field probe for limit mode: one array without a maxcount, one
       maxlen-less string, one maxlen-less blob — each the target of a max_dyn_* cap.
     payload:
       dyn_arr: { id: 0, type: array, items: { type: u32 } }

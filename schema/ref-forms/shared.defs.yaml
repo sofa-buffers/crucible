@@ -1,7 +1,9 @@
-# Definitions imported by cross-file.sofab.yaml and reject-cross-file-field.sofab.yaml.
+# Definitions imported by cross-file.sofab.yaml, named-type-cross-file.sofab.yaml and reject-cross-file-field.sofab.yaml.
 # Not a form: it carries no `# expect:` line and no message.
 version: 1
 $defs:
+  type:
+    Level: { type: u8 }
   struct:
     Vec2: { x: { id: 0, type: i32, default: 7 }, y: { id: 1, type: i32 } }
   union:

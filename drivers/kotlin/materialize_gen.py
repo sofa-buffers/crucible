@@ -116,8 +116,8 @@ def _emit_leaf(em, kind, expr):
 
 
 def _emit_array(em, elem, expr):
-    # `count: N` numeric/fp array: emit exactly the elements the container holds.
-    # `count` is a CAPACITY, not a length (MESSAGE_SPEC §3) — "a decoder materializes
+    # `maxcount: N` numeric/fp array: emit exactly the elements the container holds.
+    # `maxcount` is a CAPACITY, not a length (MESSAGE_SPEC §3) — "a decoder materializes
     # exactly the M elements the wire carries … There is no fill-to-N" — so the
     # container's own length is the answer and padding to N would invent trailing
     # default elements the wire never carried. Same rule as the wrapper form below.

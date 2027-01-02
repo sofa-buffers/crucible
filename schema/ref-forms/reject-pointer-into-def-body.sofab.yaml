@@ -1,9 +1,6 @@
 # form: a struct body that is $ref to the inline fields INSIDE a $defs struct
-# The generator schema README names only `#/$defs/<category>/<Name>` as a type reference.
-# A pointer below a def is read as a type key and refused ("unresolved type reference"), while
-# the same kind of pointer into a message (nondefs-pointer.sofab.yaml) is accepted as an inline
-# copy: pointer forms other than the documented one are implementation-defined.
-# expect: reject unresolved type reference
+# A $ref names a whole definition, `#/$defs/<category>/<Name>`.
+# expect: reject must name a definition in $defs
 version: 1
 $defs:
   struct:

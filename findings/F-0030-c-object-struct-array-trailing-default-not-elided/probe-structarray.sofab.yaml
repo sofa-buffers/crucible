@@ -7,9 +7,9 @@ messages:
       kvs:
         id: 202
         type: array
+        maxcount: 5
         items:
           type: struct
-          count: 5
           fields:
             k: { id: 0, type: u32 }
             v: { id: 1, type: string, maxlen: 16 }

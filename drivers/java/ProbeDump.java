@@ -139,7 +139,7 @@ public final class ProbeDump {
             }
             case "node_wrapper": {
                 // Dynamic array whose elements are unions or further wrappers: walk the
-                // container's actual elements through `item`, nothing padded to `count`.
+                // container's actual elements through `item`, nothing padded to `maxcount`.
                 @SuppressWarnings("unchecked")
                 Map<String, Object> item = (Map<String, Object>) node.get("item");
                 List<?> list = (List<?>) value;

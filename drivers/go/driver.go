@@ -410,8 +410,8 @@ func walk(n *schemaNode, v reflect.Value) string {
 		}
 		panic(fmt.Sprintf("materialize: union holds unknown option id %d", id))
 	case "array":
-		// `count: N` numeric/fp array: emit exactly the elements the container holds.
-		// `count` is a CAPACITY, not a length (MESSAGE_SPEC §3): "a decoder
+		// `maxcount: N` numeric/fp array: emit exactly the elements the container holds.
+		// `maxcount` is a CAPACITY, not a length (MESSAGE_SPEC §3): "a decoder
 		// materializes exactly the M elements the wire carries … There is no
 		// fill-to-N", so padding an absent or short array up to n.Count would invent
 		// trailing default elements the wire never carried. n.Count only bounds the
@@ -630,7 +630,7 @@ func canonical(w *bufio.Writer, data []byte) {
 		// The re-encode was REFUSED after an accepting decode — its own verdict,
 		// never a reject class (oracle/canonical.md "The fifth verdict `E`").
 		// Since generator#656 the generated Serialize calls Encoder.RejectArgument
-		// for a value past a declared count/maxlen/width, and Encode reports it as
+		// for a value past a declared maxcount/maxlen/width, and Encode reports it as
 		// sofab.ErrArgument.
 		fmt.Fprintf(w, "E %s\n", encodeClass(err))
 		return

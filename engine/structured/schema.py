@@ -155,7 +155,7 @@ def _field(name, spec):
         # their maxlen, which the over-bound sweep needs and a scalar node never has.
         node.update(_union_node(spec))
     elif t == "array":
-        node.update(_array_node(spec["items"]))
+        node.update(_array_node(spec))
     else:
         raise ValueError(f"unhandled schema type {t!r} for field {name!r}")
     return node
@@ -169,11 +169,12 @@ def _union_node(spec):
     return {"kind": "union", "default_id": default_id, "options": options}
 
 
-def _array_node(it):
-    """The kind-specific part of an array whose ELEMENT spec is `it`. `it.count` is this array's
-    capacity; when the element is itself an array, ITS element spec is `it.items`."""
+def _array_node(spec):
+    """The kind-specific part of an array: `maxcount` is its capacity, `items` its ELEMENT spec,
+    which is an array spec of the same form when the element is itself an array."""
+    it = spec["items"]
     et = it["type"]
-    count = it.get("count", 0)
+    count = spec.get("maxcount", 0)
     if et in ("string", "blob"):            # a dynamic wrapper array (leaf elements)
         return {"kind": "wrapper", "elem": et, "count": count}
     if et == "struct":                       # a wrapper of composite (struct) elements
@@ -184,7 +185,7 @@ def _array_node(it):
     if et == "union":                        # an array of unions: each element holds ONE option
         return {"kind": "node_wrapper", "count": count, "item": _union_node(it)}
     if et == "array":                        # an array of arrays
-        return {"kind": "node_wrapper", "count": count, "item": _array_node(it["items"])}
+        return {"kind": "node_wrapper", "count": count, "item": _array_node(it)}
     return {"kind": "array", "elem": _SCALAR[et], "count": count}   # an inline numeric/fp array
 
 
@@ -205,8 +206,8 @@ def _union_options(d):
 
 
 def _dereference(node, path, depth=0):
-    """Every `{$ref}` below `node` replaced by what it points at — a `$defs` body, a whole
-    field, a whole payload, or a definition in another file (`file.yaml#/...`, relative to the
+    """Every `{$ref}` below `node` replaced by what it points at — a `$defs` body, a named
+    type, a whole payload, or a definition in another file (`file.yaml#/...`, relative to the
     file the `$ref` is written in). A `$ref` names nothing the wire carries, so the descriptor
     of a schema is the descriptor of its dereferenced form (schema/probe-ref.sofab.yaml and its
     inline twin give one and the same table)."""
@@ -221,7 +222,12 @@ def _dereference(node, path, depth=0):
             target = target[part]
         return _dereference(target, src, depth + 1)
     if isinstance(node, dict):
-        return {k: _dereference(v, path, depth) for k, v in node.items()}
+        out = {k: _dereference(v, path, depth) for k, v in node.items()}
+        named = out.get("type")
+        if isinstance(named, dict) and "id" not in named:   # a named type: its keys, then the field's
+            del out["type"]
+            out = {**named, **out}
+        return out
     if isinstance(node, list):
         return [_dereference(v, path, depth) for v in node]
     return node

@@ -1,5 +1,5 @@
-# form: type: {$ref} (a type name is a string)
-# expect: reject is not allowed here
+# form: type: {$ref} to a struct (only a $defs/type entry is a named type)
+# expect: reject must name a definition in $defs/type
 version: 1
 $defs:
   struct:

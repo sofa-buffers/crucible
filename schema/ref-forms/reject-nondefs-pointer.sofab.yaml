@@ -1,0 +1,10 @@
+# form: a struct body that is $ref to another message's inline struct (a pointer outside $defs)
+# expect: reject must name a definition in $defs
+version: 1
+messages:
+  other:
+    payload:
+      pos: { id: 1, type: struct, fields: { x: { id: 0, type: i32 }, y: { id: 1, type: i32 } } }
+  probe:
+    payload:
+      pos: { id: 1, type: struct, fields: { $ref: '#/messages/other/payload/pos/fields' } }

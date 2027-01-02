@@ -315,7 +315,7 @@ reuse_decode=all|none|<variant,...>   which roster rows have a reusable destinat
 
 The re-encode has **three** outcomes, not two, and the third one is new. Since
 generator#656 the generated encoder **refuses** a value past a declared bound — a
-`string`/`blob` over `maxlen`, an array over `count`, an integer, enum or bitfield
+`string`/`blob` over `maxlen`, an array over `maxcount`, an integer, enum or bitfield
 outside its declared width — with the corelib's bad-argument code (CORELIB_PLAN §6.3:
 `InvalidArgument` / `ARGUMENT` / `invalidArgument`), writing none of it and clamping
 nothing (generator `docs/ARCHITECTURE.md` §9.6.1). A driver re-encodes on every accepted

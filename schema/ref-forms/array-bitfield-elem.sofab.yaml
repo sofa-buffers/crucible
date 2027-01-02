@@ -9,10 +9,10 @@ $defs:
 messages:
   probe:
     payload:
-      fs: { id: 1, type: array, items: { type: bitfield, count: 2, bits: { $ref: '#/$defs/bitfield/Mode' } } }
+      fs: { id: 1, type: array, maxcount: 2, items: { type: bitfield, bits: { $ref: '#/$defs/bitfield/Mode' } } }
 ---
 version: 1
 messages:
   probe:
     payload:
-      fs: { id: 1, type: array, items: { type: bitfield, count: 2, bits: { r: { pos: 0 }, w: { pos: 1, default: true }, x: { pos: 2 } } } }
+      fs: { id: 1, type: array, maxcount: 2, items: { type: bitfield, bits: { r: { pos: 0 }, w: { pos: 1, default: true }, x: { pos: 2 } } } }

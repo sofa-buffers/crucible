@@ -9,10 +9,10 @@ $defs:
 messages:
   probe:
     payload:
-      cs: { id: 1, type: array, default: [1, 2], items: { type: enum, count: 4, enum: { $ref: '#/$defs/enum/Hue' } } }
+      cs: { id: 1, type: array, default: [1, 2], maxcount: 4, items: { type: enum, enum: { $ref: '#/$defs/enum/Hue' } } }
 ---
 version: 1
 messages:
   probe:
     payload:
-      cs: { id: 1, type: array, default: [1, 2], items: { type: enum, count: 4, enum: { R: 0, G: 1, B: 2 } } }
+      cs: { id: 1, type: array, default: [1, 2], maxcount: 4, items: { type: enum, enum: { R: 0, G: 1, B: 2 } } }

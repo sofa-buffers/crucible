@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from gen import WT_SEQ_BEG, WT_SEQ_END, arr_u, fstr, hdr, scalar_u
 
-# schema/probe.sofab.yaml: every array is `count: 5`; string_array is id 200.
+# schema/probe.sofab.yaml: every array is `maxcount: 5`; string_array is id 200.
 SCHEMA_COUNT = 5
 
 

@@ -26,8 +26,8 @@ A string's maxlen belongs to the def, not the site, and is checked at every site
 
 and the forms that carry no site property but must still decode alike: a struct def at many
 sites (a, b, al alias, pts, grid, opt.p), a def chain (chain), a def holding $ref'd members of
-every category (rec), a def holding an inline struct (crate), whole-field copies of a scalar
-(level, power), of a union field (hu) and of a union option (wc), a union alias def (ta), a
+every category (rec), a def holding an inline struct (crate), named scalar types, one of
+them through an alias (level, power), a union alias def (ta), a
 $defs union built from $refs (mx0, mx1), a cross-file chain over three files (far, deep), a
 union from another file (xu), an enum and a bitfield alias def (ea, fa: the alias carries the
 named def's constants and so its width, G-0051), and the payload itself, which is a $ref.
@@ -75,8 +75,8 @@ def AL(b=b""):     return seq(15, b)           # Vec2Alias
 def OPT(b=b""):    return seq(16, b)           # inline union, default_id 1 (c, default 2)
 def REC(b=b""):    return seq(17, b)           # Record
 def CRATE(b=b""):  return seq(18, b)           # Crate (inline inner struct)
-def LEVEL(v):      return scalar_u(19, v)      # whole-field copy, u8 default 4
-def POWER(v):      return scalar_u(20, v)      # whole-field copy, boolean default true
+def LEVEL(v):      return scalar_u(19, v)      # named type (alias), u8 default 4
+def POWER(v):      return scalar_u(20, v)      # named type, boolean default true
 def FAR(b=b""):    return seq(21, b)           # Far, from probe-ref.defs.yaml (Near, Deep inside)
 def CS2(xs):       return arr_s(22, xs)        # Hue[2], compact (cs: Hue[4])
 def FS2(xs):       return arr_u(23, xs)        # Mode[3], compact (fs: Mode[2])
@@ -84,8 +84,8 @@ def US2(b=b""):    return seq(24, b)           # Shape[3], default_id 0 (us: Sha
 def MX0(b=b""):    return seq(25, b)           # Mixed, default_id omitted = 0 (p: Vec2)
 def MX1(b=b""):    return seq(26, b)           # Mixed, default_id 1 (c: Hue, default 2)
 def TA(b=b""):     return seq(27, b)           # TinyAlias, default_id 1 (b = 4)
-def HU(b=b""):     return seq(28, b)           # whole-field copy of Holder.u: Tiny, default_id 1
-def WC(v):         return scalar_s(29, v)      # whole-field copy of WithC.c: Hue, default 1
+def HU(b=b""):     return seq(28, b)           # Tiny, default_id 1
+def WC(v):         return scalar_s(29, v)      # Hue, default 1
 def CD(xs):        return arr_s(30, xs)        # Hue[4], declared default [1, 2]
 def DEEP(b=b""):   return seq(31, b)           # Deep, from probe-ref-deep.defs.yaml
 def XU(b=b""):     return seq(32, b)           # Pair, from probe-ref.defs.yaml, default_id 1 (s)
@@ -244,7 +244,7 @@ def emit_ref(out_dir=None):
     canon("h_chain_n1", TAG() + CHAIN(scalar_u(1, 1)))
     canon("h_chain_v9_n2", TAG() + CHAIN(seq(0, seq(0, scalar_u(0, 9))) + scalar_u(1, 2)))
 
-    # ---- I. a def holding an inline struct; whole-field copies; a def from another file -
+    # ---- I. a def holding an inline struct; named types; a def from another file -
     canon("i_crate_inner_z1", TAG() + CRATE(seq(0, scalar_u(0, 1))))
     canon("i_crate_w2", TAG() + CRATE(scalar_u(1, 2)))
     twin("i_crate_inner_z0_is_default", TAG() + CRATE(seq(0, scalar_u(0, 0))), omit)
@@ -291,7 +291,7 @@ def emit_ref(out_dir=None):
     canon("l_mx1_t_a0", TAG() + MX1(seq(2, ta(0))))
     add("l_mx1_c_128_over_the_width", TAG() + MX1(scalar_s(1, 128)), "reject")
 
-    # ---- N. a union alias def; whole-field copies of a union field and a union option ----
+    # ---- N. a union alias def; further sites of a union and an enum ----
     twin("n_ta_b4_is_default", TAG() + TA(tb(4)), omit)
     canon("n_ta_a0_written", TAG() + TA(ta(0)))
     canon("n_ta_b0_written", TAG() + TA(tb(0)))

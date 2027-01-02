@@ -8,7 +8,7 @@ from), produce the exact materialized-form dump a *correct* driver must emit und
 validated byte-for-byte against this reference.
 
 It models the decoded value, not the source dict — i.e. `decode(encode(msg))`:
-  * an array's length is **what the wire carried** — `count` is a capacity, not a
+  * an array's length is **what the wire carried** — `maxcount` is a capacity, not a
     length (MESSAGE_SPEC §3, documentation#31): a compact array materializes exactly
     its `M` wire elements with **no fill-to-N**, and a wrapper array materializes
     *highest present id + 1* elements, interior gaps restored as element defaults;
@@ -43,7 +43,7 @@ def _array_counts(fields):
     return cs
 
 
-# The schema `count`s, kept for reference only: since documentation#31 `count` is a
+# The schema `maxcount`s, kept for reference only: since documentation#31 `maxcount` is a
 # CAPACITY, so nothing here pads to it — an array materializes exactly what the wire
 # carried (§3). Retained so a reader sees the bound this reference deliberately ignores.
 ARRAY_CAPACITIES = _array_counts(_DESC["fields"])
@@ -94,8 +94,8 @@ def _arr(vals):   return "[" + ",".join(vals) + "]"
 
 
 def _num_array(vals, signed):
-    """A compact numeric array: exactly the elements the wire carried. `count` is a
-    capacity, so there is no fill-to-N (§3) — `[1,2,3]` in a `count: 5` array is a
+    """A compact numeric array: exactly the elements the wire carried. `maxcount` is a
+    capacity, so there is no fill-to-N (§3) — `[1,2,3]` in a `maxcount: 5` array is a
     three-element array, distinct from `[1,2,3,0,0]`."""
     enc = _s if signed else _u
     return _arr([enc(v) for v in vals])

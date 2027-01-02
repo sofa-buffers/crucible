@@ -13,6 +13,13 @@ superseded; trust `FINDINGS.md` for the current tally.
 
 ---
 
+## 2027-01-02 — The schemas use maxcount and named types; the pin is lifted
+
+Every schema writes an array's capacity as `maxcount` beside `items` (generator#841, decision in
+generator#840). The materialized table and the `$ref` vectors are unchanged. `probe-ref` uses
+`$defs/type` where it copied single fields; the field copies and the pointer into another message
+are `reject` forms now. `scripts/sofabgen.pin` is deleted, so bootstrap follows the generator again.
+
 ## 2027-01-02 — The generator is pinned while its schema format changes
 
 `scripts/sofabgen.pin` holds bootstrap at generator@002e1bf8 (CI run 53292210798), in CI, in the

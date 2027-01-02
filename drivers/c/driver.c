@@ -114,9 +114,9 @@ static size_t md_companion_len(const sofab_object_descr_field_t *f, const uint8_
     return n;
 }
 
-/* The element count a native `count: N` array actually carries.
+/* The element count a native `maxcount: N` array actually carries.
  *
- * MESSAGE_SPEC §3: `count` is a CAPACITY, and the wire count M *is* the array's
+ * MESSAGE_SPEC §3: `maxcount` is a CAPACITY, and the wire count M *is* the array's
  * length — "a decoder materializes exactly the M elements the wire carries … a
  * target pre-sized to N leaves the slots at [M, N) at their element default and
  * reports a length of M. There is no fill-to-N." The C object model is exactly such

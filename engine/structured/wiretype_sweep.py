@@ -103,7 +103,7 @@ def emit(out_dir):
             kind = "ctl" if cname == declared else "mism"
             # The fp-array-meets-other-fp-width cells were the F-0042 carve-out: both are
             # ArrayKind.FIXLEN, so the corelib's array-header hook had to widen to carry
-            # the element subtype before the §7.3 skip could precede the schema `count`
+            # the element subtype before the §7.3 skip could precede the schema `maxcount`
             # bound. Shipped in the seven corelibs (go/java/cs/dart/rs/rs-no-std/zig) and
             # consumed by the backends in generator#259; the cells are green on their own
             # now, so the axis covers the full construct product again.

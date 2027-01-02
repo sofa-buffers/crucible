@@ -1,6 +1,6 @@
 # form: a struct whose body is a pointer to its own inline body (a cycle outside $defs)
 # MESSAGE_SPEC §5.4 allows recursion only through a $ref to a $defs struct, so refusing this is right.
-# expect: reject circular $ref
+# expect: reject must name a definition in $defs
 version: 1
 messages:
   probe:
