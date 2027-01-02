@@ -44,6 +44,8 @@
 #                             (`=main` is kept as the older spelling of the same thing)
 #   SOFABGEN_BRANCH=<name>    generator branch only, when it differs from FAMILY_BRANCH
 #   SOFABGEN_RUN=<run-id>     pin a specific generator ci.yml run instead of the latest green
+#                             (scripts/sofabgen.pin holds the default while it exists; set the
+#                             variable empty to ignore it)
 #   SOFABGEN_ALLOW_RUNNING=1  do not abort when the generator's newest commit still has CI in
 #                             progress (or none yet); walk to the newest green ancestor instead.
 #                             The default is to ABORT: installing an older build while a newer
@@ -154,6 +156,17 @@ GEN_BRANCH="${SOFABGEN_BRANCH:-}"
 if [ -z "$GEN_BRANCH" ]; then
     GEN_BRANCH=$(remote_ref "$GEN_REPO.git")
     [ "$GEN_BRANCH" = "$FAMILY_BRANCH" ] || echo "==> generator has no $FAMILY_BRANCH — using main" >&2
+fi
+
+# A committed pin (scripts/sofabgen.pin) is the default run on main. A family branch has a
+# generator of its own, and an explicit SOFABGEN_RUN wins, also an empty one.
+PIN="$ROOT/scripts/sofabgen.pin"
+if [ "$GEN_BRANCH" = "main" ] && [ -f "$PIN" ] && [ -z "${SOFABGEN_RUN+set}" ]; then
+    SOFABGEN_RUN=$(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' "$PIN" | head -n 1 | tr -d '[:space:]')
+    case "$SOFABGEN_RUN" in
+        ''|*[!0-9]*) echo "error: scripts/sofabgen.pin holds no run id" >&2; exit 1 ;;
+    esac
+    echo "==> tools/sofabgen: PINNED to generator CI run $SOFABGEN_RUN (scripts/sofabgen.pin says why)" >&2
 fi
 
 sofabgen_build_from_source() {  # $1 = branch

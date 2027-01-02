@@ -137,6 +137,9 @@ doubt:
   older build silently. Without a token it falls back to the latest release and says so. On
   another branch than `main` it builds from source instead, because `main` codegen against
   branch corelibs would compare two designs.
+- **Unless it is pinned.** While `scripts/sofabgen.pin` exists, its CI run is installed instead,
+  in CI and locally, and the log says so. The file states the reason and when to lift it. The
+  corelibs still follow their branch.
 - **Local work is safe.** A symlinked `../corelib-*` and a dirty vendored checkout are left
   alone.
 

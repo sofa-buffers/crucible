@@ -13,6 +13,16 @@ superseded; trust `FINDINGS.md` for the current tally.
 
 ---
 
+## 2027-01-02 — The generator is pinned while its schema format changes
+
+`scripts/sofabgen.pin` holds bootstrap at generator@002e1bf8 (CI run 53292210798), in CI, in the
+nightly and locally. generator#841 renames `count` to `maxcount` and refuses the old key, so no
+schema here would generate after it, and every gate would be red for a reason that is not a finding.
+
+**Decision: one committed file, not a variable in each workflow.** It applies everywhere, shows up
+in the diff, and is lifted by deleting it, together with the migration of the schemas. The cost: a
+generator regression goes unseen here meanwhile. The corelibs are not pinned.
+
 ## 2027-01-02 — ARCHITECTURE.md is a map again
 
 `docs/ARCHITECTURE.md` goes from 108 KB to 22 KB. It had grown dated history and table cells of up
