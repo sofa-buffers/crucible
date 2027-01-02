@@ -1,0 +1,10 @@
+# A temporary pin: bootstrap.sh installs this generator CI run instead of the newest green
+# one, in CI and locally. One run id; delete the file to follow the generator again.
+#
+# Why: generator#841 renames `count` to `maxcount` and refuses the old key, so no schema here
+# generates after it. This is generator@002e1bf8, the last build before it.
+# Lift it together with the migration of the schemas (crucible#296).
+# To try the newest build meanwhile: SOFABGEN_RUN= ./scripts/bootstrap.sh
+#
+# The artifact expires 2027-04-02.
+53292210798
