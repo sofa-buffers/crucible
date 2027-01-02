@@ -203,7 +203,7 @@ static FOREIGN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize:
 // Both surfaces are fallible since generator#673: `encode()` reports a value filled past
 // its bound instead of truncating it, and `serialize()` surfaces the corelib's write
 // error. Since generator#656 the bound refusal is a real outcome rather than a theoretical
-// one — a value past a declared count/maxlen/width is refused with Error::Argument — so
+// one — a value past a declared maxcount/maxlen/width is refused with Error::Argument — so
 // the failure is returned, not unwrapped, and the caller reports it as the `E` verdict
 // (oracle/canonical.md "The fifth verdict `E`"), never as a reject class or a panic.
 fn encode_via(cfg: &StreamCfg, m: &Probe) -> Result<Vec<u8>, Error> {
@@ -386,7 +386,7 @@ fn canonical(
                 Err(e) => {
                     // The decode ACCEPTED and the re-encode of that value was
                     // REFUSED: the `E` verdict, not a reject class (generator#656
-                    // refuses a value past a declared count/maxlen/width with
+                    // refuses a value past a declared maxcount/maxlen/width with
                     // Error::Argument). `R` here would claim the input was
                     // malformed, which is the opposite of what the decode said.
                     let _ = writeln!(out, "E {}", reject_class(e));

@@ -1,0 +1,10 @@
+# form: a $defs type that contains itself
+# expect: reject circular
+version: 1
+$defs:
+  type:
+    Row: { type: array, maxcount: 2, items: { type: { $ref: '#/$defs/type/Row' } } }
+messages:
+  probe:
+    payload:
+      r: { id: 1, type: { $ref: '#/$defs/type/Row' } }

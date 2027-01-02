@@ -212,7 +212,7 @@ function walk(node: SchemaNode, value: unknown): string {
     case "node_wrapper": {
       // A dynamic wrapper array whose elements are themselves nodes (a union, or a
       // further node_wrapper): walk each ACTUAL element through `item`; nothing is
-      // padded to `count`.
+      // padded to `maxcount`.
       const a = value as unknown[];
       const out: string[] = [];
       for (let i = 0; i < a.length; i++) out.push(walk(node.item!, a[i]));

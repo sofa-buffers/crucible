@@ -1,5 +1,5 @@
 # form: a whole field that is $ref to a whole $defs struct (not to a field)
-# expect: reject missing required key
+# expect: reject cannot stand for a field
 version: 1
 $defs:
   struct:

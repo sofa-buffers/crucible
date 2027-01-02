@@ -28,7 +28,7 @@ each other *and* with the reference. The reference was already on the new rule w
 family was not — the disagreement that state produced was the point of the gate, and it
 resolved on the family's side, not the reference's.
 
-Closing it needed four Crucible-side walkers to stop reading a `count: N` array's
+Closing it needed four Crucible-side walkers to stop reading a `maxcount: N` array's
 **capacity** as its length: `drivers/c/driver.c` (`md_array_len`, plus the sized wrapper
 holder's own count), `drivers/go/driver.go`, and the generated walkers from
 `drivers/{zig,dart}/materialize_gen.py`. Generated code was never the problem — every
@@ -76,7 +76,7 @@ Rules that make it byte-reproducible in every language:
   presence bit, so *absent* and *present-but-default* are indistinguishable in memory;
   this form deliberately does **not** try to separate them — it dumps the materialized
   value.)
-- **Arrays emit exactly the elements the value has** — `count` is a **capacity**, not a
+- **Arrays emit exactly the elements the value has** — `maxcount` is a **capacity**, not a
   length (MESSAGE_SPEC §3, documentation#31), so there is **no fill-to-N** for any array
   form. A compact numeric/fp array materializes its `M` wire elements; a wrapper array
   materializes *highest present id + 1* elements, interior gaps as element defaults.
@@ -139,7 +139,7 @@ Rules that make it byte-reproducible in every language:
   through the item node: a union element prints its held option, an array element prints its
   own `[...]`. Same rule as every wrapper: the length is the container's length, interior gaps
   are default elements (a union at `default_id` at its default), and nothing is padded to
-  `count`.
+  `maxcount`.
 
 Example — the all-defaults `probe` (schema `schema/probe.sofab.yaml`; the empty message,
 `corpus/structured/000_00_defaults.bin` — the reference's own output, not hand-written):

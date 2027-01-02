@@ -122,7 +122,7 @@ of buffer, and the drivers encode into the schema's own worst case (`MAX_SIZE`),
 "encode failed after a successful decode" was the impossible branch this document used
 to describe as "it should not, given a worst-case buffer" and every driver mapped to a
 reject class. #656 gave that branch a **designed trigger**: a value past a declared
-bound — a `string`/`blob` over `maxlen`, an array over `count`, an integer, enum or
+bound — a `string`/`blob` over `maxlen`, an array over `maxcount`, an integer, enum or
 bitfield outside its declared width — is refused at encode with §6.3's `InvalidArgument`,
 never clamped and never emitted (generator `docs/ARCHITECTURE.md` §9.6.1). So the branch
 is now reachable, and reporting it as `R <class>` states the one thing that definitely
@@ -137,7 +137,7 @@ about opposite halves of the stack, and they get different verdicts for the same
 - its encode guard refuses a value that is in fact within bounds — the F-0052 shape (a
   bound compared against the wrong quantity or the wrong width).
 
-Both are findings, and which one it is decides the attribution: a schema fact (`count`,
+Both are findings, and which one it is decides the attribution: a schema fact (`maxcount`,
 `maxlen`, a declared width) can only be known by generated code, wire mechanics by the
 corelib (CLAUDE.md's triage table). The `E` line says *which driver* contradicted itself;
 reading its generated guard against its corelib's reader says which half is wrong.

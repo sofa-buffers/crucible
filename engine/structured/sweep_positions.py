@@ -54,7 +54,7 @@ included).
 
 **Counts and maxlens are derived from the schema** (WP-11): no bare `5`/`64`/`32`/`4`
 literals that silently desync — `_BOUNDS` reads them from `schema/probe.sofab.yaml`,
-the single source, so a schema `count`/`maxlen` change flows through automatically.
+the single source, so a schema `maxcount`/`maxlen` change flows through automatically.
 
 Wire primitives come from `gen.py` (the one reference encoder) so a wire change
 cannot desync any sweep.
@@ -113,7 +113,7 @@ def _load_bounds(path=SCHEMA):
             b = {}
             if t == "array":
                 it = spec["items"]
-                b["count"] = it.get("count", 0)
+                b["count"] = spec.get("maxcount", 0)
                 if "maxlen" in it:
                     b["maxlen"] = it["maxlen"]
                 # The declared ELEMENT type. Since documentation#32 a scalar's declared

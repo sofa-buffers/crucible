@@ -6,8 +6,8 @@ messages:
       rows:
         id: 0
         type: array
+        maxcount: 4
         items:
           type: struct
-          count: 4
           fields:
             k: { id: 0, type: u32 }

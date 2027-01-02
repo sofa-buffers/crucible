@@ -1,0 +1,10 @@
+# form: a $defs type with a default (the message that uses it sets one)
+# expect: reject a named type has no "default"
+version: 1
+$defs:
+  type:
+    Level: { type: u8, default: 4 }
+messages:
+  probe:
+    payload:
+      level: { id: 1, type: { $ref: '#/$defs/type/Level' } }

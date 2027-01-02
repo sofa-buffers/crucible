@@ -82,7 +82,7 @@ corelib-c-cpp#84, and the maintainer had to redirect it (crucible#16) — it was
 
 | the bug is about… | who can even know it | file against |
 |---|---|---|
-| `count`, `maxlen`, `N`, a field's declared type — **schema** facts | only **generated code** (the corelib is schema-agnostic *by design*) | `generator` (sofabgen); log it as a `G-00NN` codegen defect — a folder under `findings/`, indexed in [`results/FINDINGS.md`](results/FINDINGS.md) |
+| `maxcount`, `maxlen`, `N`, a field's declared type — **schema** facts | only **generated code** (the corelib is schema-agnostic *by design*) | `generator` (sofabgen); log it as a `G-00NN` codegen defect — a folder under `findings/`, indexed in [`results/FINDINGS.md`](results/FINDINGS.md) |
 | varints, the `fixlen_word`, wire types, subtypes, sequence framing, INVALID-vs-INCOMPLETE precedence — **wire** mechanics | the **corelib** reader/writer | `corelib-<lang>` (one issue per affected impl) |
 
 MESSAGE_SPEC §7 states the same split from the other side: *"The corelib cannot know the

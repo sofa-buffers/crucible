@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Over-bound sweep (MESSAGE_SPEC §7.1) — the third sweep axis.
 
-§7.1: a declared `count` (array) or `maxlen` (string/blob) binds **every** target
+§7.1: a declared `maxcount` (array) or `maxlen` (string/blob) binds **every** target
 regardless of allocation strategy; a value exceeding it is malformed input and MUST
 decode as `INVALID` on all implementations. F-0013 (over-index / over-count) and
 F-0015 (over-maxlen) established this at specific positions. This sweep applies it at
@@ -11,8 +11,8 @@ bound at some positions but not others (the §7.3 piecemeal-guard pattern).
 For each bounded position it emits an over-bound value and expects **all drivers to
 reject** (`R`), plus an at-bound control that all drivers must **accept**:
 
-  * count:5 numeric array  -> 6 elements (M>N)          expect R ; control: 5 elements
-  * count:5 fp array       -> 6 elements                expect R ; control: 5
+  * maxcount:5 numeric array  -> 6 elements (M>N)          expect R ; control: 5 elements
+  * maxcount:5 fp array       -> 6 elements                expect R ; control: 5
   * maxlen:32 string       -> 33 bytes                  expect R ; control: 32
   * maxlen:4  blob         -> 5 bytes                    expect R ; control: 4
   * string_array element   -> a 65-byte element (maxlen 64)  expect R ; control: 64
@@ -32,7 +32,7 @@ reject** (`R`), plus an at-bound control that all drivers must **accept**:
 
 **The width is a bound too** (added 2026-08-03). documentation#32 made a scalar's declared
 width a normative validity bound — §1: "not merely a storage hint" — and that binds an
-array *element* exactly as it binds a scalar. This axis swept `count` and `maxlen` from the
+array *element* exactly as it binds a scalar. This axis swept `maxcount` and `maxlen` from the
 start; the width arrived later and was never added, while F-0033's four width vectors sat
 only at SCALAR positions (the scalars themselves joined this axis with crucible#272). The gap cost F-0052: cpp masking an over-width array element survived
 F-0033's closure and took a 4-hour fuzz round to surface. The bound is read from the schema
@@ -219,7 +219,7 @@ def emit(out_dir):
             # --- the declared ELEMENT WIDTH as a bound (added 2026-08-03, F-0052) ----
             # documentation#32 made a scalar's declared width a normative validity bound
             # (§1: "not merely a storage hint"), and that binds an array element exactly
-            # as it binds a scalar. The axis swept `count` and `maxlen` but never the
+            # as it binds a scalar. The axis swept `maxcount` and `maxlen` but never the
             # width, and F-0033's width vectors sat only at SCALAR positions — so cpp
             # masking an over-width array element survived F-0033's closure and needed a
             # 4-hour fuzz round to surface (generator#279). The bound comes from the

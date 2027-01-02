@@ -33,7 +33,7 @@ crucible#211 (root scalars 205-208, compact arrays 209-212, nested children 10/1
 element fields 3/4), each inside its declared width. Writes raw wire (no length
 prefix) to corpus/structured/.
 
-Array lengths follow documentation#31: `count` is a **capacity**, so the wire count
+Array lengths follow documentation#31: `maxcount` is a **capacity**, so the wire count
 is the array's length — nothing is trimmed on encode and nothing is filled on decode,
 and in a wrapper the last element is always written even when it equals its default.
 
@@ -305,8 +305,8 @@ def vectors():
     out.append(("arr_u32_seq", {"au32": [1, 2, 3, 4, 5]}))
     out.append(("arr_u64_max", {"au64": [U["u64"]] * 5}))
     out.append(("arr_i64_bounds", {"ai64": [SMIN["i64"], SMAX["i64"], 0, 1, -1]}))
-    # --- `count` is a CAPACITY (documentation#31): the wire count IS the length ---
-    # An array shorter than its schema `count` is simply a shorter array — no longer
+    # --- `maxcount` is a CAPACITY (documentation#31): the wire count IS the length ---
+    # An array shorter than its schema `maxcount` is simply a shorter array — no longer
     # the F-0010 "under-count" divergence, which existed only under the retired
     # fixed-length reading. These pin that a trailing default element is a VALUE, not
     # padding: the pairs must round-trip to DIFFERENT bytes.

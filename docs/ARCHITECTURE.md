@@ -183,7 +183,7 @@ every element (`oracle/materialized.md`).
 - **The walkers are schema-agnostic.** C walks sofabgen's object descriptor; go, ts, java, cs and
   python read the schema table at run time; rust, cpp, zig, dart and kotlin generate their walker
   from it at build time (`materialize_gen.py`).
-- **An array has the length it carries.** `count` is a capacity, so no walker pads to it or
+- **An array has the length it carries.** `maxcount` is a capacity, so no walker pads to it or
   trims below it.
 - **Agreement is not enough**, so the C dump is also compared with the reference in
   `materialize.py`, whatever the differential said. For the deep union schema no independent

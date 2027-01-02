@@ -1,0 +1,10 @@
+# form: a bound beside type: {$ref} (it belongs in the named type)
+# expect: reject cannot stand beside a named type
+version: 1
+$defs:
+  type:
+    Name: { type: string, maxlen: 8 }
+messages:
+  probe:
+    payload:
+      name: { id: 1, type: { $ref: '#/$defs/type/Name' }, maxlen: 4 }

@@ -246,7 +246,7 @@ String canonical(Uint8List data) {
     // The decode ACCEPTED and the re-encode of that value was REFUSED: the `E`
     // verdict, never a reject class — the input was not malformed, this
     // implementation just will not write back what it read. Since generator#656 a
-    // value past a declared count/maxlen/width is refused with invalidArgument
+    // value past a declared maxcount/maxlen/width is refused with invalidArgument
     // (oracle/canonical.md "The fifth verdict `E`").
     return 'E ${_encodeClass(e)}';
   } on StackOverflowError {

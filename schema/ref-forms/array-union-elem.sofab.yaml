@@ -12,10 +12,10 @@ $defs:
 messages:
   probe:
     payload:
-      us: { id: 1, type: array, items: { type: union, count: 2, default_id: 2, oneof: { $ref: '#/$defs/union/Shape' } } }
+      us: { id: 1, type: array, maxcount: 2, items: { type: union, default_id: 2, oneof: { $ref: '#/$defs/union/Shape' } } }
 ---
 version: 1
 messages:
   probe:
     payload:
-      us: { id: 1, type: array, items: { type: union, count: 2, default_id: 2, oneof: { num: { id: 0, type: u16, default: 5 }, name: { id: 1, type: string, maxlen: 4 }, pt: { id: 2, type: struct, fields: { x: { id: 0, type: i32, default: 7 } } } } } }
+      us: { id: 1, type: array, maxcount: 2, items: { type: union, default_id: 2, oneof: { num: { id: 0, type: u16, default: 5 }, name: { id: 1, type: string, maxlen: 4 }, pt: { id: 2, type: struct, fields: { x: { id: 0, type: i32, default: 7 } } } } } }

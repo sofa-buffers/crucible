@@ -67,25 +67,26 @@ messages:
         id: 100
         type: struct
         fields:
-          u8:  { id: 0, type: array, items: { type: u8,  count: 5 } }
-          i8:  { id: 1, type: array, items: { type: i8,  count: 5 } }
-          u16: { id: 2, type: array, items: { type: u16, count: 5 } }
-          i16: { id: 3, type: array, items: { type: i16, count: 5 } }
-          u32: { id: 4, type: array, items: { type: u32, count: 5 } }
-          i32: { id: 5, type: array, items: { type: i32, count: 5 } }
-          u64: { id: 6, type: array, items: { type: u64, count: 5 } }
-          i64: { id: 7, type: array, items: { type: i64, count: 5 } }
+          u8:  { id: 0, type: array, maxcount: 5, items: { type: u8 } }
+          i8:  { id: 1, type: array, maxcount: 5, items: { type: i8 } }
+          u16: { id: 2, type: array, maxcount: 5, items: { type: u16 } }
+          i16: { id: 3, type: array, maxcount: 5, items: { type: i16 } }
+          u32: { id: 4, type: array, maxcount: 5, items: { type: u32 } }
+          i32: { id: 5, type: array, maxcount: 5, items: { type: i32 } }
+          u64: { id: 6, type: array, maxcount: 5, items: { type: u64 } }
+          i64: { id: 7, type: array, maxcount: 5, items: { type: i64 } }
           nested:
             id: 10
             type: struct
             fields:
-              fp32: { id: 0, type: array, items: { type: fp32, count: 5 } }
-              fp64: { id: 1, type: array, items: { type: fp64, count: 5 } }
+              fp32: { id: 0, type: array, maxcount: 5, items: { type: fp32 } }
+              fp64: { id: 1, type: array, maxcount: 5, items: { type: fp64 } }
 
       string_array:
         id: 200
         type: array
-        items: { type: string, count: 5, maxlen: 64 }
+        maxcount: 5
+        items: { type: string, maxlen: 64 }
 
       # blob analogue of string_array (id 200): the index-keyed wrapper whose heap
       # container (_BlobSeq) has the same unguarded shape as the string-array path
@@ -94,7 +95,8 @@ messages:
       blob_array:
         id: 201
         type: array
-        items: { type: blob, count: 5, maxlen: 64 }
+        maxcount: 5
+        items: { type: blob, maxlen: 64 }
 
       # WP-05: the `array of struct{k,v}` (the map pattern) — the one wrapper whose
       # elements are themselves sequences, so it is where the §2/§5.1 sequence-element
@@ -106,9 +108,9 @@ messages:
       struct_array:
         id: 202
         type: array
+        maxcount: 5
         items:
           type: struct
-          count: 5
           fields:
             k: { id: 0, type: u32 }
             v: { id: 1, type: string, maxlen: 16 }
@@ -139,7 +141,8 @@ messages:
       flag_array:
         id: 204
         type: array
-        items: { type: boolean, count: 5 }
+        maxcount: 5
+        items: { type: boolean }
 
       # crucible#211 (2026-10-14): enum and bitfield, each bounded by its declared width
       # (MESSAGE_SPEC §1, §7, §7.1). Ids 205-212 continue the append pattern of 200..204;
@@ -151,7 +154,7 @@ messages:
       mask:        { id: 208, type: bitfield, bits: { $ref: "#/$defs/bitfield/Wide" } }
       # §3: an array of enum is a compact SIGNED array, of bitfield a compact UNSIGNED
       # array; each element is bounded like the scalar.
-      level_array: { id: 209, type: array, items: { type: enum, enum: { $ref: "#/$defs/enum/Level" }, count: 5 } }
-      code_array:  { id: 210, type: array, items: { type: enum, enum: { $ref: "#/$defs/enum/Code" }, count: 5 } }
-      perm_array:  { id: 211, type: array, items: { type: bitfield, bits: { $ref: "#/$defs/bitfield/Perm" }, count: 5 } }
-      mask_array:  { id: 212, type: array, items: { type: bitfield, bits: { $ref: "#/$defs/bitfield/Wide" }, count: 5 } }
+      level_array: { id: 209, type: array, maxcount: 5, items: { type: enum, enum: { $ref: "#/$defs/enum/Level" } } }
+      code_array:  { id: 210, type: array, maxcount: 5, items: { type: enum, enum: { $ref: "#/$defs/enum/Code" } } }
+      perm_array:  { id: 211, type: array, maxcount: 5, items: { type: bitfield, bits: { $ref: "#/$defs/bitfield/Perm" } } }
+      mask_array:  { id: 212, type: array, maxcount: 5, items: { type: bitfield, bits: { $ref: "#/$defs/bitfield/Wide" } } }

@@ -11,7 +11,7 @@ forms the mutator DESIGN planned but the grammar mutator does not yet build.
 **Format-wide ceilings** (CORELIB_PLAN §6.2:640-646): a field `id > ID_MAX` (2³¹−1), a
 fixlen length `> FIXLEN_MAX`, an array count `> ARRAY_MAX`, or nesting past
 `MAX_DEPTH` (255) is INVALID (§6.2). Reachable today only by fuzzer luck. To test the
-*format* ceiling (not the schema `count`/`maxlen`, which `sweep_overbound` covers, and
+*format* ceiling (not the schema `maxcount`/`maxlen`, which `sweep_overbound` covers, and
 not the *open* over-schema-count+truncated corner — documentation#15, `corpus/
 regression/README.md`), the over-ceiling values sit at **unknown field ids** and use
 **2³¹** (over the ceiling on *every* profile — FIXLEN_MAX/ARRAY_MAX may be 65,535 on

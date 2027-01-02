@@ -471,7 +471,7 @@ internal static class Driver
         if (Materialize) return "A " + MaterializeValue(m);
 
         // COMPLETE: value via re-encode -> hex. A REFUSED re-encode (generator#656:
-        // a value past a declared count/maxlen/width throws SofabError.Argument) is
+        // a value past a declared maxcount/maxlen/width throws SofabError.Argument) is
         // the `E <class>` verdict, never a reject class — the decode above accepted
         // these bytes, so reporting them as malformed states the opposite of what
         // happened (oracle/canonical.md "The fifth verdict `E`").

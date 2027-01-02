@@ -96,7 +96,7 @@ def _walk(node, value) -> str:
         ) + "]"
     if kind == "node_wrapper":
         # dynamic array whose elements are walked through `item` (a union, or another
-        # node_wrapper); the container's own length, nothing padded to `count`
+        # node_wrapper); the container's own length, nothing padded to `maxcount`
         return "[" + ",".join(_walk(node["item"], e) for e in value) + "]"
     if kind == "array" or kind == "wrapper":
         enc = _LEAF[node["elem"]]
@@ -292,7 +292,7 @@ def _encode_refusal(e: Exception) -> str:
     """The `E <class>` line for a RE-ENCODE that was refused (oracle/canonical.md).
 
     Since generator#656 the generated `serialize` refuses a value past a declared
-    bound — a string/blob over `maxlen`, an array over `count`, an integer, enum or
+    bound — a string/blob over `maxlen`, an array over `maxcount`, an integer, enum or
     bitfield outside its declared width — with `SofaArgumentError`, §6.3's
     `InvalidArgument`. That is not a statement about the input: the decode above
     accepted it. Reporting it as `R` would say the bytes were malformed, which is
