@@ -205,7 +205,7 @@ array-struct-elem kotlin RENAME renames=1:05e652c2a1
 array-struct-elem python RENAME renames=3:73699b0861
 array-struct-elem rust DIFF renames=1:05e652c2a1
     - # [ allow ( non_camel_case_types ) ] / / spelled from the schema path   [src/message.rs]
-array-struct-elem typescript RENAME renames=5:dc198b296c
+array-struct-elem typescript RENAME renames=6:e02cd36c84
 array-struct-elem zig RENAME renames=1:05e652c2a1
 array-union-elem c DIFF renames=15:99e33e88da
     file+ only with $ref   [sofab-defs.c]
@@ -348,7 +348,7 @@ array-union-elem kotlin RENAME renames=2:737d6d3dd2
 array-union-elem python RENAME renames=7:60bcc0adb6
 array-union-elem rust LAYOUT renames=2:737d6d3dd2
     folded 1 inline / 0 $ref declaration(s) the other side holds once (one shared type)   [*]
-array-union-elem typescript RENAME renames=9:80972563a6
+array-union-elem typescript RENAME renames=10:fea6843de8
 array-union-elem zig RENAME renames=2:737d6d3dd2
 bitfield-field c DIFF renames=3:19746afce8
     file+ only with $ref   [sofab-defs.c]
@@ -3496,7 +3496,7 @@ nested-array-elem kotlin RENAME renames=1:8211d9df33
 nested-array-elem python RENAME renames=3:c6c4f8cb97
 nested-array-elem rust DIFF renames=1:8211d9df33
     - # [ allow ( non_camel_case_types ) ] / / spelled from the schema path   [src/message.rs]
-nested-array-elem typescript RENAME renames=4:3f8bb76103
+nested-array-elem typescript RENAME renames=5:345e3374f7
 nested-array-elem zig RENAME renames=1:8211d9df33
 nondefs-pointer c IDENTICAL renames=0:-
 nondefs-pointer cpp IDENTICAL renames=0:-
@@ -4068,14 +4068,14 @@ payload zig DIFF renames=0:-
     + } ;   [src/message.zig]
 probe-ref c DIFF renames=261:7ad146a632 residuals=+94/-74:a1737d7e61
 probe-ref cpp DIFF renames=72:6ace08945a residuals=+418/-1059:afd93f7159
-probe-ref csharp DIFF renames=54:8d0a22f96f residuals=+347/-3:2c6d29026f
+probe-ref csharp DIFF renames=54:8d0a22f96f residuals=+348/-3:876014890b
 probe-ref dart DIFF renames=91:5376997dec residuals=+291/-3:28f4e2c636
 probe-ref go DIFF renames=129:88de09206b residuals=+1051/-91:b3ecbe7130
 probe-ref java DOC renames=54:8d0a22f96f residuals=+0/-18:a3d8762d78
 probe-ref kotlin DOC renames=54:8d0a22f96f residuals=+0/-18:7f5cd18b5a
 probe-ref python DIFF renames=149:526d3efbd9 residuals=+1734/-7:6788569dfc
 probe-ref rust DIFF renames=54:8d0a22f96f residuals=+384/-3:580b34c1d1
-probe-ref typescript DIFF renames=161:4f7c8999f4 residuals=+1581/-7:f614aab12e
+probe-ref typescript DIFF renames=165:2cd6071b8e residuals=+1550/-7:935a504e62
 probe-ref zig DIFF renames=54:8d0a22f96f residuals=+346/-3:d6177dbb67
 struct-field c DIFF renames=6:258efd3547
     file+ only with $ref   [sofab-defs.c]
