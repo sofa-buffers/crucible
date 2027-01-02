@@ -24,7 +24,8 @@ Per wrapper position it emits:
                         though nothing about the value changed.
   * empty then value -> the one order an append gets right by accident (empty prefix +
                         value == value). A decoder that passes only this is not correct.
-  * value then empty -> the reverse; the final value must be EMPTY, not the first value.
+  * value then empty -> the reverse; a string or blob must end up EMPTY. A struct element keeps
+                        its value: its second frame continues the first (§7.4).
   * repeat to overflow -> enough repeats that a concatenation would exceed the element
                         `maxlen`, separating "wrong value" from "capacity error". A
                         conformant decoder is unaffected; F-0048's shape rejects.
@@ -96,7 +97,7 @@ def emit(out_dir):
         vectors.append((f"{t}_elem_empty_then_value.bin",
                         place(p.path, open_seq(p.fid, body)), "lastwins"))
 
-        # 4) value then empty — the final value must be EMPTY
+        # 4) value then empty — a string or blob ends up empty, a struct keeps its value
         body = _elem(p, 0, 1) + _empty_elem(p, 0)
         vectors.append((f"{t}_elem_value_then_empty.bin",
                         place(p.path, open_seq(p.fid, body)), "lastwins"))

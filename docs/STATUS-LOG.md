@@ -13,6 +13,31 @@ superseded; trust `FINDINGS.md` for the current tally.
 
 ---
 
+## 2027-01-02 — A decoder written from the spec judges every gate; matrices
+
+The second half of the suite review: what the gates never looked at.
+
+- **Every gate knew only disagreement.** 987 of the 2299 probe sweep vectors checked that a message
+  is accepted and not which value comes out, so a wrong value shared by all drivers stayed green.
+  `oracle/spec_decoder.py` is now compared with every line. Decision: it is a judge and not one more
+  driver, so it lives in `oracle/`, has no roster row, and is written from the spec text only.
+  Before it became a gate it agreed with all twenty drivers on 32,792 probe messages except for the
+  NUL strings of F-0018.
+- **No schema had an array of numeric arrays.** `schema/probe-matrix.sofab.yaml` and
+  `run-matrix.sh` do. The first run found F-0066 in corelib-cpp (corelib-cpp#170, fixed the same
+  day), the random messages F-0067 (corelib-cpp#173, open). `run-matrix.sh` joins the CI when that is
+  fixed; until then it would only be red for a known reason.
+- **Random messages** (`sweep_random.py`) for every schema, with cut, damaged and repeated ones.
+- **The edge where a varint gets one byte longer** had no vector: a mutation that moved it in an
+  encoder passed every gate. It is swept at every integer position now.
+- **`sweep_single.py`** holds the rules that had no vector, or one at a single position.
+- **`-0.0`** is written (MESSAGE_SPEC §2 compares a float with its default by bit pattern). The
+  reference encoder still dropped it, so two structured vectors were empty messages.
+- **The F-0018 allowance** covers only a difference that is a C string ending at NUL. It used to
+  excuse any difference on those inputs.
+- **Limit mode** has vectors exactly at the cap and one past it, in all three dimensions.
+- The nightly compares its grown corpora with the spec decoder and runs new random messages.
+
 ## 2027-01-02 — Gates that could be green without testing anything
 
 A review of the whole suite (three independent readings, a mutation test, and a decoder written

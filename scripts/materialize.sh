@@ -135,7 +135,8 @@ else
     # shellcheck disable=SC2086
     SOFAB_MATERIALIZE=1 SOFAB_MATERIALIZE_SCHEMA="$MAT_SCHEMA_JSON" \
         python3 "$ROOT/oracle/comparator.py" \
-        --corpus "$CORPUS" --policy "$ROOT/oracle/policy.yaml" $TIMEOUT_ARG "$@" || DIFF_STATUS=$?
+        --corpus "$CORPUS" --policy "$ROOT/oracle/policy.yaml" \
+        --spec "${SCHEMA:-$ROOT/schema/probe.sofab.yaml}" $TIMEOUT_ARG "$@" || DIFF_STATUS=$?
 fi
 
 # Conformance: the differential only proves the roster AGREES — a family-wide-wrong dump
@@ -148,9 +149,9 @@ fi
 # must not cost it. Until 2026-10-13 the differential's exit met `set -e` here and the
 # anchor never ran on any corpus that diverged at all.
 if [ "$UNION_MODE" = "1" ] && [ "$UNION_REF" = "0" ]; then
-    # No reference exists for this schema: agreement among the 17 drivers, anchored by the C
-    # descriptor walk, is the whole oracle. Said here so a green run is not read as more.
-    echo "==> [materialize] conformance: no reference for $(basename "$SCHEMA") -- agreement + the C anchor only" >&2
+    # engine/structured/materialize.py knows only probe's and probe-union's messages. For any other
+    # schema the spec decoder, which the differential above already applied, is the reference.
+    echo "==> [materialize] conformance: by the spec decoder (no message reference for $(basename "$SCHEMA"))" >&2
     exit "$DIFF_STATUS"
 fi
 echo "==> [materialize] conformance: C anchor vs the reference (engine/structured/materialize.py)" >&2

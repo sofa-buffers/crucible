@@ -73,9 +73,9 @@ expect() { [ "$CAP" = 8 ] || return 0; for _e in "$@"; do printf -- '--expect %s
 # shellcheck disable=SC2046
 run_dim arr $(expect over_=L under_=A at_=A) $ALL
 # shellcheck disable=SC2046
-run_dim str $(expect over_=L under_=A) $ALL
+run_dim str $(expect over_=L under_=A at_=A) $ALL
 # shellcheck disable=SC2046
-run_dim blb $(expect over_=L under_=A) $ALL
+run_dim blb $(expect over_=L under_=A at_=A) $ALL
 # Not a cap dimension: probe-dyn is the only schema with a non-empty array `default:`, and
 # this gate is the only one that builds against it. MESSAGE_SPEC §2's empty-frame table
 # says an array wrapper is the one position where a conformant encoder emits an empty

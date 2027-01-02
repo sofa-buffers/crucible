@@ -27,6 +27,7 @@
 | `schema/probe-union-deep.sofab.yaml` | The union shapes the first cannot hold: struct, array, enum, float and bitfield options with non-zero defaults, a union in a union / struct / array / array of arrays, one `$defs` union at several sites, and a six-frame chain for `MAX_DEPTH`. |
 | `schema/probe-ref.sofab.yaml`, `probe-ref-inline.sofab.yaml`, `probe-ref*.defs.yaml` | One message written through every `$ref` form sofabgen accepts, and the same message written out. |
 | `schema/ref-forms/` | One file per `$ref` form: pairs that must generate equivalent code, and forms sofabgen must refuse. |
+| `schema/probe-matrix.sofab.yaml` | Arrays of arrays of every number type, of strings and of blobs; in a struct, an array of structs and a union, and three deep. |
 | `schema/probe-dyn.sofab.yaml` | Unbounded fields, for limit mode. |
 | `corpus/seeds`, `structured`, `structured-union`, `union`, `union-deep`, `ref`, `conformance`, `limits` | The committed corpora of the suites below. |
 | `corpus/regression/` | The reproducer of every fixed finding. Its README owns the per-input assertion and the exclusions. |
@@ -67,6 +68,7 @@ corelib's commit. CI sets it in every driver job.
 | `scripts/sweep.sh` + `engine/structured/sweep_*.py` | One rule at every field position, per axis. `sweep_run.py` checks agreement **and** the expectation each vector carries; see [Sweep expectations](#sweep-expectations). The union axes run in a second pass against `probe-union`. |
 | `scripts/materialize.sh` | The decoded value itself, over the structured corpus by default; see [Materialized form](#materialized-form). |
 | `scripts/run-union.sh`, `run-union-deep.sh` | The union schemas: differential, and for the deep one also conformance, chunk and encode invariance. |
+| `scripts/run-matrix.sh` | The matrix schema: differential, spec, conformance, chunk and encode invariance, and the decoded value. Its corpus is generated, not committed. |
 | `scripts/run-ref.sh` | `probe-ref` against its inline twin: every driver must give the same line and the same value under both. |
 | `scripts/check-ref-codegen.py` + `results/ref-codegen-baseline.txt` | Whether the generated **code** depends on `$ref`. Each pair is graded per target from IDENTICAL to DIFF, and any change against the baseline fails. Runs sofabgen only. |
 | `scripts/run-limits.sh` | The receiver caps; see [Limit mode](#limit-mode-as-built). |
@@ -98,6 +100,7 @@ the deep union schema.
 | `engine/structured/gen.py` | The reference encoder and the value vectors. Written independently of the family. |
 | `engine/structured/schema.py` → `oracle/materialized-schema.json` | Turns a schema into the typed field table the materialized walkers use, `$ref`s resolved. The one place a declared enum / bitfield width is derived. |
 | `engine/structured/materialize.py` | The reference for the materialized form. |
+| `engine/structured/sweep_random.py` | Random messages for any schema: edge values, cut, damaged and repeated ones. A fixed seed in the gates, a new one every night. |
 | `engine/structured/sweep_positions.py` | The one position model all sweep axes share, with bounds read from the schema. |
 | `engine/structured/isolates.py` | Minimal vectors for findings whose original reproducer trips a second axis. |
 | `engine/structured/audit_boolean.py`, `audit_canonical.py` | Hand-run audits, not gates; their docstrings say why. |
@@ -186,8 +189,8 @@ every element (`oracle/materialized.md`).
 - **An array has the length it carries.** `maxcount` is a capacity, so no walker pads to it or
   trims below it.
 - **Agreement is not enough**, so the C dump is also compared with the reference in
-  `materialize.py`, whatever the differential said. For the deep union schema no independent
-  reference exists: there, agreement and the C descriptor walk are the whole oracle.
+  `materialize.py`, whatever the differential said. Every driver's line is compared with the spec
+  decoder as well, which is the reference for the schemas `materialize.py` does not know.
 - A field kind the C walker does not know yet is reported as `ANCHOR BEHIND`, not as a
   divergence.
 
@@ -203,7 +206,18 @@ What a vector may declare, as `sweep_run.py` enforces it:
 | `same:<twin>` | accepted, and re-encodes to the same bytes as the named canonical vector. Fails when the twin re-encodes to nothing, since that would prove nothing. |
 | `identity` | accepted, and re-encodes to exactly its own bytes. Catches a rule that a vector and its twin break alike. |
 
-The expectation comes from the spec, never from an implementation.
+| `spec` | no statement of its own (the random messages): the spec decoder judges it |
+
+The expectation comes from the spec, never from an implementation. Besides it, every vector's
+answer, value included, must equal the spec decoder's.
+
+### Spec decoder
+
+`oracle/spec_decoder.py` decodes and re-encodes a message for any schema, written from
+MESSAGE_SPEC and CORELIB_PLAN alone. It sees what a comparison of drivers cannot: a mistake the
+whole family shares. `run.sh`, `materialize.sh` and every sweep compare each line with it
+(`comparator.py --spec`; `SPEC=0` turns it off). It is no driver and no corelib: it has no limits,
+no chunks and no API, and its only job is to be easy to check against the text.
 
 ## Limit mode (as built)
 
