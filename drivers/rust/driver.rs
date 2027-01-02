@@ -190,6 +190,11 @@ impl<E: std::fmt::Debug> FlushOutcome for Result<usize, E> {
     }
 }
 
+// FOREIGN counts how often the sink was handed memory outside the installed output
+// buffer, which CORELIB_PLAN §5.1.6 forbids (CONTRACT.md, "The sink never receives
+// foreign memory"); main() reports it.
+static FOREIGN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 // Which generated call produces the `A <hex>` payload. Both surfaces must emit
 // identical bytes for one decoded value, and SOFAB_FLUSH must not change that: it hands
 // the OStream an n-byte buffer with a sink, so the encoder crosses a buffer boundary at
@@ -223,7 +228,16 @@ fn encode_via(cfg: &StreamCfg, m: &Probe) -> Result<Vec<u8>, Error> {
     let mut buf = vec![0u8; std::cmp::max(cap, 1)];
     let mut out: Vec<u8> = Vec::new();
     {
-        let sink = |data: &[u8]| out.extend_from_slice(data);
+        // Addresses, because `buf` itself is mutably borrowed by the stream.
+        let installed = buf.as_ptr_range();
+        let (lo, hi) = (installed.start as usize, installed.end as usize);
+        let sink = |data: &[u8]| {
+            let got = data.as_ptr_range();
+            if (got.start as usize) < lo || (got.end as usize) > hi {
+                FOREIGN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            }
+            out.extend_from_slice(data)
+        };
         // `with_flush` is fallible since corelib-rs#86 (it always was on
         // corelib-rs-no-std): it enforces the CORELIB_PLAN §5.1 streaming minimum,
         // `buflen - offset >= MIN_OUTPUT_BUFFER`, and refuses a smaller buffer at the
@@ -441,5 +455,16 @@ fn main() {
         }
         canonical(&mut w, &data, materialize_mode, &cfg, &mut dest);
         w.flush().ok();
+    }
+    if cfg.enc == EncSurface::Stream && cfg.fail == 0 {
+        let n = FOREIGN.load(std::sync::atomic::Ordering::Relaxed);
+        eprintln!("crucible-rust: foreign sink handovers={n}");
+        if n > 0 {
+            eprintln!(
+                "crucible-rust: CORELIB_PLAN §5.1.6: a sink only ever receives bytes \
+                 inside the installed output buffer"
+            );
+            std::process::exit(1);
+        }
     }
 }

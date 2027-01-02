@@ -408,13 +408,23 @@ static sofab_ret_t decode_chunked(message_probe_t *m, const uint8_t *buf, size_t
 struct enc_acc {
     uint8_t bytes[MESSAGE_PROBE__MAX_SIZE];
     size_t len;
+    const uint8_t *buf;   /* the installed output buffer */
+    size_t cap;
 };
+
+/* How often the callback was handed memory outside the installed output buffer, which
+ * CORELIB_PLAN 5.1.6 forbids (CONTRACT.md, "The sink never receives foreign memory"). */
+static unsigned long g_foreign;
 
 static void enc_flush_cb(sofab_ostream_t *ctx, const uint8_t *data, size_t len,
                          void *usrptr)
 {
     struct enc_acc *a = (struct enc_acc *)usrptr;
     (void)ctx;
+    /* as integers: comparing pointers into different objects is undefined */
+    if (len > a->cap || (uintptr_t)data < (uintptr_t)a->buf ||
+        (uintptr_t)data - (uintptr_t)a->buf > a->cap - len)
+        g_foreign++;
     if (len > sizeof(a->bytes) - a->len)
     {
         fprintf(stderr, "crucible-c: streaming encode flushed %zu bytes past "
@@ -446,6 +456,8 @@ static sofab_ret_t encode_via(const message_probe_t *m, uint8_t *dst, size_t dst
         acc.len = 0;
         if (cap == 0) cap = 1;
         if (cap > sizeof(small)) cap = sizeof(small);
+        acc.buf = small;
+        acc.cap = cap;
         sofab_ostream_init(&os, small, cap, 0, enc_flush_cb, &acc);
         r = message_probe__encode_to(&os, m);
         if (r != SOFAB_RET_OK) return r;
@@ -760,6 +772,16 @@ int main(void)
     }
 
     free(buf);
+    if (g_cfg.enc == ENC_STREAM && !g_cfg.fail)
+    {
+        fprintf(stderr, "crucible-c: foreign sink handovers=%lu\n", g_foreign);
+        if (g_foreign)
+        {
+            fprintf(stderr, "crucible-c: CORELIB_PLAN 5.1.6: a sink only ever receives "
+                            "bytes inside the installed output buffer\n");
+            return 1;
+        }
+    }
     return 0;
 }
 #endif

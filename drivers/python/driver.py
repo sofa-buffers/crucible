@@ -234,6 +234,11 @@ def _decode_streamed(data: bytes):
     return st, d.message
 
 
+# How often the sink was handed memory that is not the installed output buffer, which
+# CORELIB_PLAN §5.1.6 forbids (CONTRACT.md, "The sink never receives foreign memory").
+_foreign = 0
+
+
 def _encode_via(m: Probe) -> bytes:
     """Re-encode through the surface SOFAB_ENCODE selects.
 
@@ -264,11 +269,20 @@ def _encode_via(m: Probe) -> bytes:
     acc = bytearray()
     enc: Encoder
 
-    def sink(chunk: bytes) -> None:
-        acc.extend(chunk)
-        enc.buffer_set(bytearray(_FLUSH))
+    installed = bytearray(_FLUSH)
 
-    enc = Encoder.over_buffer(bytearray(_FLUSH), 0, sink)
+    def sink(chunk: memoryview) -> None:
+        # The view names the object it looks into, so identity answers "is this a window
+        # into the buffer I installed". A copy, as `bytes` or a view of one, is foreign.
+        nonlocal installed
+        global _foreign
+        if not isinstance(chunk, memoryview) or chunk.obj is not installed:
+            _foreign += 1
+        acc.extend(chunk)
+        installed = bytearray(_FLUSH)
+        enc.buffer_set(installed)
+
+    enc = Encoder.over_buffer(installed, 0, sink)
     m.serialize(enc)
     enc.flush()
     return bytes(acc)
@@ -345,6 +359,13 @@ def main() -> int:
             return 1
         out.write(canonical(data) + "\n")
         out.flush()
+    # Only SOFAB_FLUSH installs a sink here; without it the encoder keeps its own result.
+    if _ENCODE == "stream" and _FLUSH > 0 and not _FAIL:
+        sys.stderr.write(f"crucible-py: foreign sink handovers={_foreign}\n")
+        if _foreign:
+            sys.stderr.write("crucible-py: CORELIB_PLAN §5.1.6: a sink only ever receives "
+                             "bytes inside the installed output buffer\n")
+            return 1
     return 0
 
 

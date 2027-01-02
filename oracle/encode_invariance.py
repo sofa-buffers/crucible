@@ -207,7 +207,10 @@ def main():
             # drivers deliberately stay quiet.
             missing = [tok for tok in
                        ([f"enc={env['SOFAB_ENCODE']}"] if env["SOFAB_ENCODE"] != "new" else [])
-                       + ([f"flush={env['SOFAB_FLUSH']}"] if "SOFAB_FLUSH" in env else [])
+                       # a flush size installs a sink, and a driver with a sink checks what
+                       # it is handed (§5.1.6, CONTRACT.md) and says so
+                       + ([f"flush={env['SOFAB_FLUSH']}", "foreign sink handovers="]
+                          if "SOFAB_FLUSH" in env else [])
                        if tok not in err]
             if missing:
                 print(f"  [{name}] {label}: stderr does not announce "
@@ -272,9 +275,8 @@ def main():
         # never happens", and a driver can assert that on its own: it owns the sink, so
         # it can test every slice it is handed against the buffer it installed. A
         # violation makes the driver exit non-zero, which the stream-surface runs above
-        # already fail on — the gate needs no configuration of its own to catch it.
-        # Today only `go` implements the assertion; extending it to the other
-        # sink-capable drivers is per-driver work tracked in crucible#208.
+        # already fail on. Each run with a flush size must also carry the driver's
+        # `foreign sink handovers=` line, so a driver without the check cannot pass.
 
         status = "OK" if not bad else "FAIL"
         have = ",".join(s for s in ALL_SURFACES if s in surfaces)

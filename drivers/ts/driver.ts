@@ -279,10 +279,15 @@ function acceptLine(m: Probe): string {
 // writing into the same buffer. Taking `buffer` whole here instead would append the
 // untouched tail of the window to every piece.
 let _parts: Uint8Array[] = [];
+// How often the sink was handed anything but the installed buffer (CONTRACT.md, "The sink
+// never receives foreign memory"); main() reports it.
+let _foreign = 0;
 function flushStream(): OStream {
-  return new OStream(new Uint8Array(_FLUSH), 0, (buffer, start, end) =>
-    _parts.push(buffer.slice(start, end)),
-  );
+  const installed = new Uint8Array(_FLUSH);
+  return new OStream(installed, 0, (buffer, start, end) => {
+    if (buffer !== installed) _foreign++;
+    _parts.push(buffer.slice(start, end));
+  });
 }
 
 // CORELIB_PLAN §5.1 (CONTRACT.md "Which flush sizes must work"): a size at or above
@@ -445,6 +450,17 @@ function main(): void {
     off += n;
   }
   process.stdout.write(lines.length ? lines.join("\n") + "\n" : "");
+  // Only SOFAB_FLUSH installs a sink on this backend.
+  if (_FLUSH > 0 && !(_FAIL > 0)) {
+    process.stderr.write(`crucible-ts: foreign sink handovers=${_foreign}\n`);
+    if (_foreign > 0) {
+      process.stderr.write(
+        "crucible-ts: CORELIB_PLAN §5.1.6: a sink only ever receives bytes inside the " +
+          "installed output buffer\n",
+      );
+      process.exitCode = 1; // not exit(): stdout may still be draining
+    }
+  }
 }
 
 main();

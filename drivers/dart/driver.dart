@@ -112,6 +112,10 @@ List<Uint8List> _chunksOf(Uint8List data) {
   return [Uint8List.fromList(data)];
 }
 
+// How often the sink was handed memory outside the installed output buffer, which
+// CORELIB_PLAN §5.1.6 forbids (CONTRACT.md, "The sink never receives foreign memory").
+int _foreign = 0;
+
 // Re-encode through the surface SOFAB_ENCODE selects. All three must emit identical
 // bytes, and SOFAB_FLUSH must not change them either: it gives the Encoder an
 // n-byte buffer draining to a sink, so the encoder crosses a buffer boundary at
@@ -141,9 +145,15 @@ Uint8List _encodeVia(Probe m) {
   // flushing mid-message on a bigger one, turning the no-flush baseline into a flushing
   // run that nothing announced.
   final cap = _flush > 0 ? _flush : Probe.maxSize;
+  final installed = Uint8List(cap);
   final sofab.Encoder enc;
   try {
-    enc = sofab.Encoder(builder.add, buffer: Uint8List(cap));
+    enc = sofab.Encoder((chunk) {
+      // `installed` is the whole of its backing store, so a view over the same store
+      // is a window into it.
+      if (chunk.buffer != installed.buffer) _foreign++;
+      builder.add(chunk);
+    }, buffer: installed);
   } on sofab.SofabException catch (e) {
     stderr.writeln('crucible-dart: Encoder refused a $cap-byte buffer '
         '(MIN_OUTPUT_BUFFER=${sofab.minOutputBuffer}): $e');
@@ -272,4 +282,12 @@ Future<void> main() async {
   }
   stdout.write(sb.toString());
   await stdout.flush();
+  if (_encode != 'new' && _encodeFail == 0) {
+    stderr.writeln('crucible-dart: foreign sink handovers=$_foreign');
+    if (_foreign > 0) {
+      stderr.writeln('crucible-dart: CORELIB_PLAN §5.1.6: a sink only ever receives '
+          'bytes inside the installed output buffer');
+      exitCode = 1;
+    }
+  }
 }

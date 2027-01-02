@@ -376,6 +376,10 @@ internal static class Driver
         return outp;
     }
 
+    /// How often the sink was handed memory outside the installed output buffer, which
+    /// CORELIB_PLAN §5.1.6 forbids (CONTRACT.md, "The sink never receives foreign memory").
+    private static long _foreign;
+
     /// Re-encode through the surface SOFAB_ENCODE selects. All three must emit
     /// identical bytes, and SOFAB_FLUSH must not change them either: it gives the
     /// OStream an n-byte buffer draining to a sink, so the encoder crosses a buffer
@@ -397,8 +401,12 @@ internal static class Driver
         if (Encode0 == "new") return m.Encode();
         int cap = Flush > 0 ? Flush : Probe.MaxSize;
         var acc = new List<byte>();
-        var os = new OStream(new byte[cap], 0,
-            (buf, off, len) => { for (int i = 0; i < len; i++) acc.Add(buf[off + i]); });
+        var installed = new byte[cap];
+        var os = new OStream(installed, 0, (buf, off, len) =>
+        {
+            if (!ReferenceEquals(buf, installed)) _foreign++;
+            for (int i = 0; i < len; i++) acc.Add(buf[off + i]);
+        });
         if (Encode0 == "to")
         {
             m.EncodeTo(os);          // Serialize + flush, per the generated doc
@@ -512,6 +520,16 @@ internal static class Driver
             w.Write(Canonical(data));
             w.Write('\n');
             w.Flush();
+        }
+        if (Encode0 != "new" && FailAfter == 0)
+        {
+            Console.Error.WriteLine($"crucible-cs: foreign sink handovers={_foreign}");
+            if (_foreign > 0)
+            {
+                Console.Error.WriteLine("crucible-cs: CORELIB_PLAN §5.1.6: a sink only ever " +
+                    "receives bytes inside the installed output buffer");
+                Environment.Exit(1);
+            }
         }
     }
 }

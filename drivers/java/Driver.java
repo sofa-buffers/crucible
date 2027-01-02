@@ -122,6 +122,10 @@ public final class Driver {
         return out;
     }
 
+    /** How often the sink was handed memory outside the installed output buffer, which
+     *  CORELIB_PLAN §5.1.6 forbids (CONTRACT.md, "The sink never receives foreign memory"). */
+    private static long foreign = 0;
+
     /** Re-encode through the surface SOFAB_ENCODE selects. All three must emit
      *  identical bytes, and SOFAB_FLUSH must not change them either: it gives the
      *  OStream an n-byte buffer draining to a sink, so the encoder crosses a buffer
@@ -142,7 +146,11 @@ public final class Driver {
         if (ENCODE.equals("new")) return m.encode();
         int cap = FLUSH > 0 ? FLUSH : Probe.MAX_SIZE;
         ByteArrayOutputStream acc = new ByteArrayOutputStream();
-        OStream os = new OStream(new byte[cap], 0, (buf, off, len) -> acc.write(buf, off, len));
+        byte[] installed = new byte[cap];
+        OStream os = new OStream(installed, 0, (buf, off, len) -> {
+            if (buf != installed) foreign++;
+            acc.write(buf, off, len);
+        });
         if (ENCODE.equals("to")) {
             m.encodeTo(os);          // serialize + flush, per the generated doc
         } else {
@@ -279,6 +287,14 @@ public final class Driver {
             }
             out.println(canonical(data));
             out.flush();
+        }
+        if (!ENCODE.equals("new") && FAIL_AFTER == 0) {
+            System.err.println("crucible-java: foreign sink handovers=" + foreign);
+            if (foreign > 0) {
+                System.err.println("crucible-java: CORELIB_PLAN §5.1.6: a sink only ever receives "
+                    + "bytes inside the installed output buffer");
+                System.exit(1);
+            }
         }
     }
 }

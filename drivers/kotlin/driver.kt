@@ -114,6 +114,10 @@ private class ByteAcc {
     fun toByteArray(): ByteArray = buf.copyOf(n)
 }
 
+/** How often the sink was handed memory outside the installed output buffer, which
+ *  CORELIB_PLAN §5.1.6 forbids (CONTRACT.md, "The sink never receives foreign memory"). */
+private var foreign = 0
+
 /** Re-encode through the surface SOFAB_ENCODE selects. All three must emit
  *  identical bytes, and SOFAB_FLUSH must not change them either: it gives the
  *  OStream an n-byte buffer draining to a sink, so the encoder crosses a buffer
@@ -134,7 +138,15 @@ private fun encodeVia(m: Probe): ByteArray {
     if (ENCODE == "new") return m.encode()
     val cap = if (FLUSH > 0) FLUSH else Probe.MAX_SIZE
     val acc = ByteAcc()
-    val os = OStream(ByteArray(cap), 0, FlushSink { data, off, len -> acc.append(data, off, len) })
+    val installed = ByteArray(cap)
+    val os = OStream(
+        installed,
+        0,
+        FlushSink { data, off, len ->
+            if (data !== installed) foreign++
+            acc.append(data, off, len)
+        },
+    )
     if (ENCODE == "to") {
         m.encodeTo(os) // serialize + flush, per the generated doc
     } else {
@@ -287,4 +299,14 @@ fun runDriver() {
         out.append(canonical(data)).append('\n')
     }
     Io.out(out.toString())
+    if (ENCODE != "new" && FAIL_AFTER == 0) {
+        Io.err("crucible-kotlin: foreign sink handovers=$foreign")
+        if (foreign > 0) {
+            Io.err(
+                "crucible-kotlin: CORELIB_PLAN §5.1.6: a sink only ever receives bytes " +
+                    "inside the installed output buffer",
+            )
+            Io.exit(1)
+        }
+    }
 }

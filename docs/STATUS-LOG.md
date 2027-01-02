@@ -14,6 +14,20 @@ superseded; trust `FINDINGS.md` for the current tally.
 
 ---
 
+## 2027-01-02 — Every driver checks what its encoder hands the sink
+
+CORELIB_PLAN §5.1.6: a sink only ever receives bytes inside the installed output buffer. Only go
+checked that; now every driver does (crucible#208). Where the sink is handed the buffer object or
+a view of it, the driver compares identity (Java, C#, TypeScript, Kotlin, Dart, Python);
+elsewhere it compares addresses (C, C++, Rust, Zig, go). A violation makes the driver exit
+non-zero.
+
+**Decision: the encode gate requires the `foreign sink handovers=` line** at every flush size.
+Without it a driver that lacks the check would look the same as one that passes.
+
+No corelib violates the rule. That the check can fail was tested with a decoy buffer in place of
+the installed one: each of the 14 driver builds tried then counted every handover and exited 1.
+
 ## 2027-01-02 — A skipped or cancelled nightly turns something red
 
 `nightly-watch.yml` runs `scripts/check-nightly-ran.py` every 6 h and after each nightly on `main`
