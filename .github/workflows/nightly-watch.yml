@@ -1,0 +1,30 @@
+# Notices a nightly that never started or was cancelled (crucible#202). Both are silent
+# otherwise: see scripts/check-nightly-ran.py for the rule and docs/CI.md for the context.
+name: nightly-watch
+
+on:
+  # A skipped night is visible for about 11 h, from the 36 h limit to the next nightly.
+  # Every 6 h hits that window even when GitHub delays or drops one of these runs too.
+  schedule:
+    - cron: '17 */6 * * *'
+  # Right after each nightly, which is when a cancelled one is known.
+  workflow_run:
+    workflows: [nightly]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: The nightly ran and gave a verdict
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/check-nightly-ran.py

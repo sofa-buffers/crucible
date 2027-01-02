@@ -14,6 +14,18 @@ superseded; trust `FINDINGS.md` for the current tally.
 
 ---
 
+## 2027-01-02 — A skipped or cancelled nightly turns something red
+
+`nightly-watch.yml` runs `scripts/check-nightly-ran.py` every 6 h and after each nightly on `main`
+(crucible#202). It fails when the newest nightly is older than 36 h, or when the last finished one
+ended as neither success nor failure.
+
+**Decision: 36 h, not the 30 h the issue proposed.** GitHub still lists 169 nightlies on `main`.
+Three of them came 31.6 to 33.6 h after their predecessor and were only late; the skipped
+2026-09-20 left 47 h. Replayed over that history every 6 h, the rule fires for 2026-09-20, for the
+cancelled 2026-10-12 and for a gap around 2026-10-03, where at least one run has been deleted
+since. It never fires for a late nightly.
+
 ## 2027-01-02 — Three gaps between sweep axes, and a fuller flush sweep for go
 
 `sweep_framing` goes from 22 to 250 vectors, all green on the 20 drivers on the first run. The
