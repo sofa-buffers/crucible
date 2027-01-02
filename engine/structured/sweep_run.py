@@ -18,10 +18,11 @@ accepted and re-encode to exactly its own bytes. `same:<twin>` compares two re-e
 `identity` compares one against the input, so it also catches a rule both spellings break
 the same way.
 
-(For `merge` / `replace` / `lastwins` the required *value* is intricate to recompute
-here, so those are checked as `accept` + agreement; their semantic correctness is
-asserted in the finding write-ups. Only the accept-vs-reject conformance is machine
--checked, which is where the family-wide gaps hide.)
+Besides the expectation, the agreed line of every vector is compared with
+`oracle/spec_decoder.py`, value included. So `accept`, `merge`, `replace`, `lastwins` and
+`not_reject`, which state less than the full answer, cannot hide a wrong one. The expectation
+stays: it is a second statement of the rule, by hand, and keeps the decoder honest.
+`spec` is the expectation of a vector that has no other.
 
 Runs every registered axis, prints per-axis {divergences, conformance failures},
 exits non-zero if either is non-empty.
@@ -40,10 +41,14 @@ sys.path.insert(0, os.path.join(HERE, "..", ".."))  # repo root for oracle.compa
 
 from oracle.comparator import run_driver, parse  # noqa: E402
 from oracle import roster  # noqa: E402
+sys.path.insert(0, os.path.join(HERE, "..", "..", "oracle"))
+import spec_decoder  # noqa: E402
+from nan import same_nan  # noqa: E402
 
 AXES = ["wiretype_sweep", "sweep_repeated_id", "sweep_overbound", "sweep_reserved_subtype",
         "sweep_truncation", "sweep_malform_truncate", "sweep_varint", "sweep_empty_frame",
-        "sweep_tolerance", "sweep_fixlen_array_subtype"]
+        "sweep_tolerance", "sweep_fixlen_array_subtype", "sweep_framing", "sweep_unknown_seq",
+        "sweep_repeated_elem", "sweep_single", "sweep_random"]
 
 # `sweep_varint` (WP-03, §2 varint canonicality) is blocking and now **fully
 # conformance-asserting**. It used to be agreement-only for its non-minimal vectors
@@ -61,7 +66,8 @@ AXES = ["wiretype_sweep", "sweep_repeated_id", "sweep_overbound", "sweep_reserve
 # rebuilds back to probe after (the SCHEMA-switch discipline, ground rule 3).
 UNION_AXES = ["wiretype_sweep", "sweep_repeated_id", "sweep_overbound",
               "sweep_reserved_subtype", "sweep_truncation", "sweep_empty_frame",
-              "sweep_tolerance", "sweep_union_canon", "sweep_fixlen_array_subtype"]
+              "sweep_tolerance", "sweep_union_canon", "sweep_fixlen_array_subtype", "sweep_single",
+              "sweep_random"]
 
 # The driver roster, read from drivers/roster — the one place it is stated. Built by
 # ./scripts/run.sh already.
@@ -69,7 +75,14 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 DRIVERS = list(roster.drivers(roster.gate_tag()).items())
 
 
+# which schema each pass is built against, for the spec decoder
+SCHEMA_OF = {"emit": "probe", "emit_union": "probe-union", "emit_union_deep": "probe-union-deep",
+             "emit_ref": "probe-ref", "emit_matrix": "probe-matrix"}
+
+
 def run_axis(name, emitter="emit", conform=True):
+    dump = os.environ.get("SOFAB_MATERIALIZE") == "1"
+    spec = spec_decoder.load(os.path.join(ROOT, "schema", SCHEMA_OF[emitter] + ".sofab.yaml"))
     mod = importlib.import_module(name)
     with tempfile.TemporaryDirectory() as d:
         vectors = getattr(mod, emitter)(d)          # [(fname, bytes, expect)]
@@ -107,7 +120,13 @@ def run_axis(name, emitter="emit", conform=True):
         if v in ("A", "R", "L") and len(set(pays.values())) > 1:
             divergences.append((fn, vals))           # accept_value / *_class — hard
             continue
-        # agreed on the hard axes — now check conformance
+        # agreed on the hard axes — now check conformance, first against the spec decoder: the
+        # whole answer, value included, for every vector
+        said = next(iter(outs.values()))[i].rstrip()
+        want = same_nan(spec_decoder.line(spec, corpus[i][1], dump)).rstrip()
+        if said != want:
+            conformance.append((fn, f"all {len(DRIVERS)} say {said[:90]}, the spec decoder {want[:90]}"))
+            continue
         if not conform:
             continue
         exp = expect[fn]
@@ -174,14 +193,17 @@ def run_axis(name, emitter="emit", conform=True):
 
 # The deep union pass: one axis, over schema/probe-union-deep.sofab.yaml (struct / array /
 # nested / sparse / array-of-union / union-in-struct options that probe-union cannot reach).
-DEEP_AXES = ["sweep_union_deep"]
+DEEP_AXES = ["sweep_union_deep", "sweep_random"]
 
 # The $ref pass (crucible#212): one axis, run against schema/probe-ref.sofab.yaml AND its
 # inline twin. `--save-outputs F` keeps every driver's line per vector; `--compare-outputs F`
 # then requires each driver to give the same line under the other build — the two schemas are
 # one wire format, so a driver whose answer depends on whether a type was written through
 # `$ref` diverges from itself (scripts/run-ref.sh).
-REF_AXES = ["sweep_ref"]
+REF_AXES = ["sweep_ref", "sweep_random"]
+
+# The matrix pass: arrays of numeric arrays, over schema/probe-matrix.sofab.yaml.
+MATRIX_AXES = ["sweep_matrix", "sweep_random"]
 
 
 def take(args, flag):
@@ -205,14 +227,17 @@ def main():
     ref = "--ref" in args
     if ref:
         args.remove("--ref")
+    matrix = "--matrix" in args
+    if matrix:
+        args.remove("--matrix")
     save, against = take(args, "--save-outputs"), take(args, "--compare-outputs")
     # --agreement-only: under SOFAB_MATERIALIZE=1 a driver prints the decoded VALUE, not the
     # re-encoded hex the expectations are stated in, so only agreement (and the twin) applies
     conform = "--agreement-only" not in args
     if not conform:
         args.remove("--agreement-only")
-    emitter = "emit_ref" if ref else ("emit_union_deep" if deep else ("emit_union" if union else "emit"))
-    axes = args or (REF_AXES if ref else (DEEP_AXES if deep else (UNION_AXES if union else AXES)))
+    emitter = "emit_matrix" if matrix else "emit_ref" if ref else ("emit_union_deep" if deep else ("emit_union" if union else "emit"))
+    axes = args or (MATRIX_AXES if matrix else REF_AXES if ref else (DEEP_AXES if deep else (UNION_AXES if union else AXES)))
     if union:
         print("[sweep] union pass (schema/probe-union.sofab.yaml) — drivers must be "
               "built against probe-union (scripts/sweep.sh does this)")
@@ -222,6 +247,9 @@ def main():
     if ref:
         print("[sweep] $ref pass (schema/probe-ref*.sofab.yaml) — drivers must be built against "
               "one of the two (scripts/run-ref.sh does this)")
+    if matrix:
+        print("[sweep] matrix pass (schema/probe-matrix.sofab.yaml) — drivers must be built "
+              "against it (scripts/run-matrix.sh does this)")
     total_div = total_conf = 0
     saved = {}
     for name in axes:

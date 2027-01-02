@@ -97,6 +97,10 @@ INVENTORY = {
         "schema/probe.sofab.yaml; materialize.sh asserts the committed copy is current"),
     "engine/structured/gen.py": ({"wire-codec"}, False, BYTES_REASON),
     "engine/structured/sweep_varint.py": ({"wire-codec"}, False, BYTES_REASON),
+    "oracle/spec_decoder.py": (
+        {"wire-codec"}, False,
+        "the judge of the whole family, written from the specification alone; sharing code "
+        "with an implementation would make it share the mistake it is there to find"),
     "oracle/projection.py": (
         {"wire-codec"}, False,
         "reads two canonical re-encodings into field trees to decide whether one camp's "

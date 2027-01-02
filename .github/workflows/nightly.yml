@@ -376,6 +376,19 @@ jobs:
           SCHEMA=schema/probe-union-deep.sofab.yaml CORPUS=corpus/interesting-union \
             ./scripts/run-chunked.sh --modes chunk,scrub
 
+      # Is the whole family right, and not only of one mind? One driver is enough: the cluster
+      # step already named every input on which they differ. Then fresh random messages, other
+      # ones every night, through all drivers.
+      - name: Spec check, union (non-blocking; red on a mismatch)
+        id: spec_union
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          python3 oracle/comparator.py --corpus corpus/interesting-union --policy oracle/policy.yaml \
+            --driver go:drivers/go/build/driver --spec schema/probe-union-deep.sofab.yaml
+          SWEEP_SEED=${{ github.run_id }} python3 engine/structured/sweep_run.py --union-deep sweep_random
+
       - name: Chunk invariance over the probe corpus (non-blocking; red on a mismatch)
         id: chunked
         if: always()
@@ -386,7 +399,17 @@ jobs:
           CHUNK_JOBS: "4"
         run: CORPUS=corpus/interesting ./scripts/run-chunked.sh --modes chunk,scrub
 
-      # The cluster and chunk steps are `continue-on-error`, and a step that stops working otherwise says
+      - name: Spec check, probe (non-blocking; red on a mismatch)
+        id: spec
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          python3 oracle/comparator.py --corpus corpus/interesting --policy oracle/policy.yaml \
+            --driver go:drivers/go/build/driver --spec schema/probe.sofab.yaml
+          SWEEP_SEED=${{ github.run_id }} python3 engine/structured/sweep_run.py sweep_random
+
+      # The cluster, chunk and spec steps are `continue-on-error`, and a step that stops working otherwise says
       # nothing: GitHub reports it as a success in the UI and the jobs API alike (2026-10-05…07,
       # a driver that no longer compiled, went dark for three nights on green runs). Their real
       # outcome is only in `steps.<id>.outcome`, so each carries an `id` (enforced by

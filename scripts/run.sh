@@ -41,6 +41,11 @@ fi
 TIMEOUT_ARG=""
 [ -n "${TIMEOUT:-}" ] && TIMEOUT_ARG="--timeout $TIMEOUT"
 
+# Every line is also compared with the spec decoder (oracle/spec_decoder.py), which sees a mistake
+# the whole family shares. SPEC=0 leaves it out: it takes about 2 ms per input.
+SPEC_ARG="--spec ${SCHEMA:-$ROOT/schema/probe.sofab.yaml}"
+[ "${SPEC:-1}" = "1" ] || SPEC_ARG=""
+
 # MINIMIZE=<datei>: shrink one input while its camp partition holds, using the roster
 # above. Same reason cluster.py takes --driver: the roster lives in exactly one place.
 if [ -n "${MINIMIZE:-}" ]; then
@@ -64,5 +69,5 @@ if [ "${CLUSTER:-0}" = "1" ]; then
 else
     echo "==> differential comparison over $(ls "$CORPUS" | grep -vc -e gitkeep -e "\.md$") input(s)" >&2
     # shellcheck disable=SC2086
-    python3 "$ROOT/oracle/comparator.py" --corpus "$CORPUS" --policy "$ROOT/oracle/policy.yaml" $TIMEOUT_ARG "$@"
+    python3 "$ROOT/oracle/comparator.py" --corpus "$CORPUS" --policy "$ROOT/oracle/policy.yaml" $SPEC_ARG $TIMEOUT_ARG "$@"
 fi

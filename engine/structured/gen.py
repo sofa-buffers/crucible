@@ -160,8 +160,8 @@ def encode(msg: dict) -> bytes:
     # nested struct (id 10) — children omitted when default; the whole frame
     # omitted when all of them are (§2)
     nested = bytearray()
-    if msg.get("f32", 0.0) or _is_special(msg.get("f32")): nested += fp32(0, msg["f32"])
-    if msg.get("f64", 0.0) or _is_special(msg.get("f64")): nested += fp64(1, msg["f64"])
+    if _written(msg.get("f32")): nested += fp32(0, msg["f32"])
+    if _written(msg.get("f64")): nested += fp64(1, msg["f64"])
     if msg.get("str", ""):   nested += fstr(2, msg["str"])
     if msg.get("blob", b""): nested += fblob(3, msg["blob"])
     # nested.flag (child id 9) — §4.4: a boolean is an unsigned integer, and `true`
@@ -234,8 +234,11 @@ def encode(msg: dict) -> bytes:
     if msg.get("maskarr"):  out += arr_u(212, msg["maskarr"])
     return bytes(out)
 
-def _is_special(v):
-    return isinstance(v, float) and (v != v or v in (float("inf"), float("-inf")))
+def _written(v):
+    """Is a float field on the wire? By bit pattern (MESSAGE_SPEC §2): -0.0 differs from the
+    default 0.0. A vector given as raw bytes is written as it is, an explicit +0.0 included."""
+    return v is not None and (isinstance(v, bytes) or struct.pack("<d", v) != bytes(8))
+
 
 # --- value vectors: one interesting value per field, plus combos ------------
 U = {"u8": 0xFF, "u16": 0xFFFF, "u32": 0xFFFFFFFF, "u64": (1 << 64) - 1}
@@ -360,16 +363,17 @@ def vectors():
     out.append(("ba_maxlen", {"blobarr": [b"\x5a" * 64]}))              # maxlen-64 blob element
     out.append(("ba_binary", {"blobarr": [bytes(range(8)), b"\x00\x00", b"\xff\xfe\xfd"]}))  # raw binary
     # struct_array (id 202, WP-05): the sequence-element value space — where the §2
-    # empty-frame ELEMENT rules live (an interior all-default element stays framed;
-    # the trailing run elides; the all-default array omits the wrapper).
+    # empty-frame ELEMENT rules live (an interior all-default element is left out, its index
+    # gap says so; the last one is always written, as an empty frame if it is all-default,
+    # because its index is the length; an array of length 0 omits the wrapper).
     out.append(("sw_full", {"structarr": [{"k": 1, "v": "one"}, {"k": 2, "v": "two"},
                                           {"k": 3, "v": "three"}, {"k": 4, "v": "four"},
                                           {"k": 5, "v": "five"}]}))
     out.append(("sw_partial", {"structarr": [{"k": 7, "v": "seven"}]}))  # element 0 only
     out.append(("sw_k_only", {"structarr": [{"k": 42}]}))                # v at default inside
     out.append(("sw_v_only", {"structarr": [{"v": "val"}]}))             # k at default inside
-    # an interior ALL-DEFAULT element: encodes as an empty frame between two real
-    # ones — present, counted, MUST NOT be dropped (§2 element rule / §5.1 length)
+    # an interior ALL-DEFAULT element: not written, and still counted, because the index
+    # after it is 2 (§2 element rule / §5.1 length)
     out.append(("sw_hole_mid", {"structarr": [{"k": 1, "v": "a"}, {}, {"k": 3, "v": "c"}]}))
     # trailing all-default elements: elided from the wire (fixed count, §5.1) — the
     # value round-trips against a default-initialised destination

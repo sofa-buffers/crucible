@@ -131,6 +131,7 @@ rather than against the family, so they need no second implementation to be usef
 | [Differential loop](#1-differential-loop-scriptsrunsh) | `./scripts/run.sh` | the core gate — accept/reject + value divergence over a corpus |
 | [Cross-encode / structured](#2-cross-encode--structured-values-scriptscross-encodesh) | `./scripts/cross-encode.sh` | encoder/decoder asymmetry on **valid, value-rich** messages |
 | [Union suite](#3-union-suite-scriptsrun-unionsh) | `./scripts/run-union.sh` | the `union` (tagged-variant) wire feature — variants, one-of, unknown members |
+| Matrix suite | `./scripts/run-matrix.sh` | arrays of numeric arrays, at every position |
 | [Limit mode](#4-limit-mode-scriptsrun-limitssh) | `./scripts/run-limits.sh` | receiver-side decode caps (`max_dyn_*`) on unbounded fields |
 | [Coverage pacemaker (fuzz)](#5-coverage-pacemaker--fuzzing-scriptsfuzzsh) | `./scripts/fuzz.sh` | crashes, hangs, and deep-path divergence via coverage-guided + grammar-aware mutation |
 | [Structural sweeps](#6-structural-sweeps-scriptssweepsh) | `./scripts/sweep.sh` | one normative rule × **every** schema position; adds a spec-**conformance** oracle |
@@ -155,6 +156,9 @@ TIMEOUT=5 ./scripts/run.sh             # per-driver hang budget in seconds
 ```
 
 Exit `0` = all agree (modulo soft axes); `1` = a hard divergence (a finding).
+
+Every line is also compared with `oracle/spec_decoder.py`, a decoder written from the spec alone, so
+a mistake that all drivers share is a divergence too. `SPEC=0` leaves that out.
 
 ### 2. Cross-encode / structured values (`scripts/cross-encode.sh`)
 

@@ -45,6 +45,7 @@ drivers/reference consume). Kinds:
 
 Usage: python3 engine/structured/schema.py [--json [out]] [--schema path]
 """
+import functools
 import json
 import os
 import sys
@@ -205,6 +206,13 @@ def _union_options(d):
     return opts
 
 
+@functools.lru_cache(maxsize=None)
+def _read(path):
+    """A schema file, parsed once: every `$ref` into it asks again. Never modified."""
+    with open(path) as fh:
+        return yaml.safe_load(fh)
+
+
 def _dereference(node, path, depth=0):
     """Every `{$ref}` below `node` replaced by what it points at — a `$defs` body, a named
     type, a whole payload, or a definition in another file (`file.yaml#/...`, relative to the
@@ -216,8 +224,7 @@ def _dereference(node, path, depth=0):
     if isinstance(node, dict) and set(node) == {"$ref"}:
         f, _, ptr = node["$ref"].partition("#")
         src = os.path.join(os.path.dirname(path), f) if f else path
-        with open(src) as fh:
-            target = yaml.safe_load(fh)
+        target = _read(src)
         for part in ptr.strip("/").split("/"):
             target = target[part]
         return _dereference(target, src, depth + 1)

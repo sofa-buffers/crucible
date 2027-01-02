@@ -106,17 +106,6 @@ def _fp_array(vals, enc):
     return _arr([enc(v) for v in vals])
 
 
-def _scalar_fp(v):
-    """A scalar fp *field* (not an array element) is omitted on the wire when it
-    equals its default — and -0.0 is falsy, so it is omitted too and decodes to +0.0
-    (mirrors gen.py's emit condition; the round-trip can't distinguish ±0.0 either,
-    canonical.md §Tradeoff). A nonzero value, ±inf, or NaN is emitted and preserved.
-    Array *elements* are always emitted explicitly, so they are NOT normalized here."""
-    if v or (v != v) or v in (float("inf"), float("-inf")):
-        return v
-    return 0.0
-
-
 def _wrapper(items, leaf, empty):
     """A wrapper array (string_array/blob_array). The wire omits *interior* default
     elements and always writes the **last** one (§2), so the decoded length is the
@@ -146,10 +135,10 @@ def _walk(node, msg, path):
     if kind == "bitfield": return _u(msg.get(key, node.get("default", 0)))
     if kind == "fp32":
         v = msg.get(key, 0.0)                       # raw bytes are explicit (no omit-normalize)
-        return _f32(v if isinstance(v, bytes) else _scalar_fp(v))
+        return _f32(v)
     if kind == "fp64":
         v = msg.get(key, 0.0)
-        return _f64(v if isinstance(v, bytes) else _scalar_fp(v))
+        return _f64(v)
     if kind == "string": return _text(msg.get(key, ""))
     if kind == "blob":   return _blob(msg.get(key, b""))
     if kind == "array":

@@ -24,6 +24,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # also imported as oracle.comparator
 from nan import noncanonical_nan, same_nan  # noqa: E402
+from projection import related  # noqa: E402
 
 
 def load_allowances(path):
@@ -79,8 +80,12 @@ def load_allowances(path):
     return entries
 
 
-def allowance_for(entries, data, axis):
-    """The id of the entry that legalises this divergence, or None."""
+def allowance_for(entries, data, axis, one=None, other=None):
+    """The id of the entry that legalises this divergence, or None. For two values, `one` and
+    `other` are the canonical lines: the entry covers the difference it describes, a C string
+    that ends at NUL (oracle/projection.py), and not just any difference on that input."""
+    if axis == "accept_value" and not (related(one, other) or related(other, one)):
+        return None
     digest = hashlib.sha1(data).hexdigest()
     for e in entries:
         if e["axis"] == axis and digest in e["sha"]:
@@ -276,6 +281,9 @@ def main():
                     help="every driver must answer VERDICT on each input whose name starts "
                          "with PREFIX. For a run where agreement is not enough, because all "
                          "of them ignoring the setting under test would agree as well")
+    ap.add_argument("--spec", metavar="SCHEMA",
+                    help="also compare every line with oracle/spec_decoder.py for this schema, "
+                         "which finds a mistake all drivers share")
     args = ap.parse_args()
 
     axes = load_policy(args.policy)
@@ -333,6 +341,27 @@ def main():
                 hard += 1
                 print(f"[DIVERGENCE] {corpus[i][0]}  (expected {want})\n        "
                       + ", ".join(f"{nm}={str(ln)[:20]!r}" for nm, ln in wrong.items()))
+
+    allowed = 0
+    if args.spec:
+        import spec_decoder
+        schema = spec_decoder.load(args.spec)
+        dump = os.environ.get("SOFAB_MATERIALIZE") == "1"
+        for i, (seed, data) in enumerate(corpus):
+            want = same_nan(spec_decoder.line(schema, data, dump))
+            wrong = {nm: ln[i] for nm, ln in drivers if (ln[i] or "").rstrip() != want.rstrip()
+                     and ln[i] not in (None, CRASH, TIMEOUT)}
+            if not wrong:
+                continue
+            legal = all(allowance_for(allows, data, "accept_value", ln or "", want) for ln in wrong.values()) \
+                and allowance_for(allows, data, "accept_value", next(iter(wrong.values())) or "", want)
+            tag = f"[allowed] {seed}  (spec)  {legal}" if legal else f"[DIVERGENCE] {seed}  (spec)"
+            print(f"{tag}\n        the spec says: {want[:160]}\n        "
+                  + "\n        ".join(f"{nm}: {str(ln)[:160]}" for nm, ln in wrong.items()))
+            if legal:
+                allowed += 1
+            else:
+                hard += 1
 
     # --- the class check: what a driver may name, whatever the others named -------
     #
@@ -416,7 +445,6 @@ def main():
 
     soft = sum(c for (nm, cls), (c, _) in seen_classes.items()
                if cls in REPORTED_CLASSES)
-    allowed = 0
     # The verdict is compared against the reference — the first driver that did NOT
     # crash/hang on a given input. The payload (value or class) is compared within each
     # VERDICT CAMP, against the camp's first member: comparing it against the reference
@@ -454,7 +482,7 @@ def main():
                 # matched on the input's bytes rather than its path so the allowance
                 # survives the file being promoted into a test collection. Reported —
                 # never silent — but it does not fail the run.
-                legal = allowance_for(allows, corpus[i][1], axis)
+                legal = allowance_for(allows, corpus[i][1], axis, f"{v} {cp}", f"{v} {p}")
                 if legal:
                     print(f"[allowed] {seed}  ({axis})  {legal}\n        {reason}")
                     allowed += 1

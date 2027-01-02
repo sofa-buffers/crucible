@@ -69,8 +69,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from gen import (  # noqa: E402
     varint, WT_U, WT_FIX, WT_ARR_U, WT_SEQ_BEG, WT_SEQ_END, FL_STRING,
-    hdr, scalar_u,
+    hdr, scalar_u, scalar_s, arr_u, arr_s,
 )
+from sweep_positions import FULL_RANGE, POSITIONS, place  # noqa: E402
 
 
 def nonminimal_varint(value: int, total_bytes: int) -> bytes:
@@ -169,6 +170,23 @@ def emit(out_dir):
     # the skipped-field HEADER itself non-minimal
     for w in pads(unk_hdr):
         add(f"role_skiphdr_nonmin_{w}b", nonminimal_varint(unk_hdr, w) + varint(5), "accept")
+
+    # ---- where a varint gets one byte longer, at every integer position -------
+    # The last value of each length and the first of the next, written and read back. Moving
+    # that edge in an encoder (`v <= 0x80` for `v < 0x80`) turns 128 into a lone 0x80; a
+    # mutation test on 2027-01-02 showed that no vector noticed.
+    for p in POSITIONS:
+        if p.cat not in ("scalar_u", "scalar_s", "arr_u", "arr_s"):
+            continue
+        lo, hi = FULL_RANGE[p.itype]
+        for bits in range(7, 64, 7):
+            for raw in (2**bits - 1, 2**bits):
+                v = raw if p.cat.endswith("_u") else (raw >> 1) ^ -(raw & 1)
+                if lo <= v <= hi:
+                    field = {"scalar_u": scalar_u, "scalar_s": scalar_s}[p.cat](p.fid, v) \
+                        if p.cat.startswith("scalar") else \
+                        {"arr_u": arr_u, "arr_s": arr_s}[p.cat](p.fid, [1, v, v])
+                    add(f"edge_{p.tag()}_{raw:x}", place(p.path, field), "identity")
 
     # ---- boundary / out-of-range contrasts (F-0016 class) --------------------
     # CORELIB_PLAN §4.1 defines the bound on the ENCODING, in two independent halves,

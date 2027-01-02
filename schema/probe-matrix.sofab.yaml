@@ -1,0 +1,54 @@
+# Arrays whose elements are arrays of numbers. No other schema here has one, and nearly every
+# corelib reads their rows with code of its own (MatrixSeq, MessageSeq, RowSeq and the like), so
+# none of that code ran in any gate until 2027-01-02. The first run found corelib-cpp#170.
+#
+# Every element type that has a width, a float or a storage of its own gets one field; then the
+# same thing in a struct, in an array of structs, in a union, and three deep. Arrays of string and
+# blob arrays are here because they are rows too. Keyed `probe`, so the drivers need no change.
+version: 1
+$defs:
+  enum: { Level: { NEG: -3, OFF: 0, ON: 1, TOP: 100 } }              # i8
+  bitfield: { Perm: { R: { pos: 0 }, W: { pos: 1 }, X: { pos: 3 } } }  # u8
+messages:
+  probe:
+    summary: Arrays of numeric arrays at every position.
+    payload:
+      u8m:  { id: 0, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: u8 } } }
+      i8m:  { id: 1, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: i8 } } }
+      u16m: { id: 2, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: u16 } } }
+      i16m: { id: 3, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: i16 } } }
+      u32m: { id: 4, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: u32 } } }
+      i32m: { id: 5, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: i32 } } }
+      u64m: { id: 6, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: u64 } } }
+      i64m: { id: 7, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: i64 } } }
+      f32m: { id: 8, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: fp32 } } }
+      f64m: { id: 9, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: fp64 } } }
+      boolm: { id: 10, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: boolean } } }
+      enumm: { id: 11, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: enum, enum: { $ref: "#/$defs/enum/Level" } } } }
+      bitsm: { id: 12, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: bitfield, bits: { $ref: "#/$defs/bitfield/Perm" } } } }
+      strm:  { id: 13, type: array, maxcount: 3, items: { type: array, maxcount: 2, items: { type: string, maxlen: 20 } } }
+      blobm: { id: 14, type: array, maxcount: 3, items: { type: array, maxcount: 2, items: { type: blob, maxlen: 20 } } }
+      cube:  { id: 15, type: array, maxcount: 2, items: { type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u16 } } } }
+      holder:
+        id: 16
+        type: struct
+        fields:
+          a: { id: 0, type: u8 }
+          m: { id: 1, type: array, maxcount: 3, items: { type: array, maxcount: 4, items: { type: u32 } } }
+      rows:
+        id: 17
+        type: array
+        maxcount: 2
+        items:
+          type: struct
+          fields:
+            m: { id: 0, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: i32 } } }
+            k: { id: 1, type: u8 }
+      choice:
+        id: 18
+        type: union
+        default_id: 0
+        oneof:
+          n: { id: 0, type: u8 }
+          m: { id: 1, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: fp32 } } }
+          u: { id: 2, type: array, maxcount: 2, items: { type: array, maxcount: 3, items: { type: u8 } } }

@@ -214,10 +214,10 @@ Why this instead of walking fields:
 Two implementations that decode an input to *different* values but happen to
 re-encode to the *same* bytes would be masked. Because encoding is deterministic
 from the value, this only happens when the differing values are
-encode-equivalent — i.e. they differ only in something the wire cannot represent
-(e.g. `-0.0` vs `+0.0`, both omitted as default). Those are semantically equal on
-the wire and are non-findings, so the masking is benign. Genuinely different
-decoded values encode differently and are caught.
+encode-equivalent, for example an array that one of them padded with defaults. The
+second canonical form, `oracle/materialized.md`, prints the value itself for that
+reason. `-0.0` is not such a case: a float is compared with its default by bit
+pattern (MESSAGE_SPEC §2), so `-0.0` is written and `+0.0` is not.
 
 **NaN has one encoding.** CORELIB_PLAN §4.6 / §6.5: an encoder writes every NaN,
 whatever its sign, kind or payload, as `0x7FC00000` (`fp32`) or `0x7FF8000000000000`

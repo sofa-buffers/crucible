@@ -87,6 +87,7 @@ REGEN=0 ./scripts/cross-encode.sh           # cross-encode / structured    (corp
 ./scripts/sweep.sh                          # structural sweep, every axis blocking
 ./scripts/run-union.sh                      # union suite                  (corpus/union)
 ./scripts/run-union-deep.sh                 # deep union suite: differential + conformance + chunk + encode (corpus/union-deep)
+./scripts/run-matrix.sh                     # matrix suite (generated corpus)
 python3 scripts/check-ref-codegen.py        # $ref codegen equivalence: schema/ref-forms x 11 targets (sofabgen only, no build)
 ./scripts/run-ref.sh                        # $ref suite: probe-ref vs its inline twin — differential + conformance + same answers, materialized values, chunk + encode (corpus/ref)
 ./scripts/run-limits.sh                     # limit mode                   (corpus/limits)

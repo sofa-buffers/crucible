@@ -277,6 +277,57 @@ def vacuity_cases():
         ]
 
 
+def spec_cases():
+    """(description, got, wanted): oracle/spec_decoder.py on rules stated by example in the spec or
+    in oracle/canonical.md, and the comparator when all drivers share one mistake."""
+    import spec_decoder as sd
+    path = os.path.join(ROOT, "schema", "probe.sofab.yaml")
+    probe, matrix = sd.load(path), sd.load(os.path.join(ROOT, "schema", "probe-matrix.sofab.yaml"))
+    examples = [
+        ("the empty message", probe, "", "A "),
+        ("a scalar", probe, "0005", "A 0005"),
+        ("a default is not written", probe, "0000", "A "),
+        ("the last occurrence wins", probe, "00050006", "A 0006"),
+        ("a padded varint is normalized", probe, "00858000", "A 0005"),
+        ("u8 = 256", probe, "008002", "R invalid_msg"),
+        ("the spec's fp64 with length 11, cut (CORELIB_PLAN 5.2.3)", probe, "560a59", "R invalid_msg"),
+        ("a cut varint carries no verdict (4.1.1)", probe, "c60c2ac2", "I"),
+        ("a stray end", probe, "07", "R invalid_msg"),
+        ("another wire type is skipped (7.3)", probe, "0102", "A "),
+        ("an unknown sequence is skipped whole", probe, "9603000507" + "0005", "A 0005"),
+        ("-0.0 is written", probe, "5602200000008007", "A 5602200000008007"),
+        ("a boolean 300 is true", probe, "d80cac02", "A d80c01"),
+        ("a u8 matrix row with 256", matrix, "060301800207", "R invalid_msg"),
+    ]
+    out = [(f"spec decoder: {what}", sd.line(s, bytes.fromhex(h)), want) for what, s, h, want in examples]
+    with open(os.path.join(ROOT, "corpus", "regression", "F0018_embedded_nul.bin"), "rb") as fh:
+        nul = fh.read()
+    whole = sd.line(probe, nul)
+    with tempfile.TemporaryDirectory() as tmp:
+        def compare(data, lines, *extra):
+            corpus = tempfile.mkdtemp(dir=tmp)
+            with open(os.path.join(corpus, "x.bin"), "wb") as fh:
+                fh.write(data)
+            args = [sys.executable, COMPARATOR, "--corpus", corpus, "--policy", POLICY, *extra]
+            for i, line in enumerate(lines):
+                stub = os.path.join(corpus, f"stub{i}.md")      # .md: not an input
+                with open(stub, "w") as fh:
+                    fh.write(STUB.format(line=line))
+                os.chmod(stub, 0o755)
+                args += ["--driver", f"d{i}:{stub}"]
+            return subprocess.run(args, capture_output=True, timeout=120).returncode
+
+        bad = bytes.fromhex("008002")           # INVALID, and both stubs accept it
+        out += [
+            ("a mistake all drivers share is green without --spec", compare(bad, ["A ", "A "]), 0),
+            ("a mistake all drivers share is red with --spec", compare(bad, ["A ", "A "], "--spec", path), 1),
+            ("F-0018: a string cut at NUL is allowed",
+             compare(nul, ["A 56120a4107", whole], "--spec", path), 0),
+            ("F-0018: another value on the same input is not", compare(nul, ["A 0005", whole]), 1),
+        ]
+    return out
+
+
 def chunk_timeout_cases():
     """(description, got, wanted) over a roster whose FIRST driver hangs when chunked."""
     sys.path.insert(0, os.path.join(ROOT, "oracle"))
@@ -310,7 +361,7 @@ def main():
         ok = got == want
         print(f"  {'ok  ' if ok else 'FAIL'} projection: {desc}")
         fail += not ok
-    for desc, got, want in vacuity_cases():
+    for desc, got, want in vacuity_cases() + spec_cases():
         ok = got == want
         print(f"  {'ok  ' if ok else 'FAIL'} {desc}" + ("" if ok else f": got {got!r}, wanted {want!r}"))
         fail += not ok
