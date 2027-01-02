@@ -1,5 +1,5 @@
 # form: items: {$ref} (the element type must be spelled, its body may be $ref)
-# expect: reject array element type
+# expect: reject is not allowed here
 version: 1
 $defs:
   struct:
