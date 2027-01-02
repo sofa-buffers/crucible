@@ -138,9 +138,19 @@ fn encode_class(e: anyerror) []const u8 {
 const EncAcc = struct {
     list: std.ArrayListUnmanaged(u8) = .empty,
     alloc: std.mem.Allocator,
+    /// The installed output buffer.
+    installed: []const u8,
+
+    /// How often, over the whole run, the sink was handed memory outside that buffer,
+    /// which CORELIB_PLAN §5.1.6 forbids (CONTRACT.md, "The sink never receives foreign
+    /// memory").
+    var foreign: usize = 0;
 
     fn sink(ctx: ?*anyopaque, data: []const u8) void {
         const self: *EncAcc = @ptrCast(@alignCast(ctx.?));
+        const lo = @intFromPtr(self.installed.ptr);
+        const at = @intFromPtr(data.ptr);
+        if (at < lo or at + data.len > lo + self.installed.len) foreign += 1;
         self.list.appendSlice(self.alloc, data) catch driverOom();
     }
 };
@@ -288,7 +298,7 @@ pub fn main(init: std.process.Init) !void {
         } else if (cfg.enc_stream) blk: {
             const cap = if (cfg.flush > 0) cfg.flush else message.Probe.MAX_SIZE;
             const sbuf = a.alloc(u8, cap) catch driverOom();
-            var acc = EncAcc{ .alloc = a };
+            var acc = EncAcc{ .alloc = a, .installed = sbuf };
             var os = sofab.OStream.initFlush(sbuf, 0, &acc, EncAcc.sink);
             // Hand the encoder's OWN error up instead of relabelling it: this arm
             // read `catch break :blk error.BufferFull` and so reported a REFUSAL
@@ -311,5 +321,13 @@ pub fn main(init: std.process.Init) !void {
         for (enc) |b| try out.print("{x:0>2}", .{b});
         try out.writeAll("\n");
         try out.flush();
+    }
+    if (cfg.enc_stream and cfg.fail == 0) {
+        std.debug.print("crucible-zig: foreign sink handovers={d}\n", .{EncAcc.foreign});
+        if (EncAcc.foreign > 0) {
+            std.debug.print("crucible-zig: CORELIB_PLAN §5.1.6: a sink only ever receives " ++
+                "bytes inside the installed output buffer\n", .{});
+            std.process.exit(1);
+        }
     }
 }

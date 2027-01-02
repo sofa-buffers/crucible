@@ -159,10 +159,9 @@ every slice it is handed against the buffer it installed, and it:
   the check from a check that never ran;
 * **exits non-zero** when `n > 0`, naming §5.1.6.
 
-That failure needs no gate wiring: the flush sweep above already runs the stream surface
-at every declared size and already fails a driver that exits non-zero. Today only `go`
-implements the assertion; extending it to the other sink-capable drivers is per-driver
-work tracked in crucible#208.
+The flush sweep above runs the stream surface at every declared size. It fails a driver that
+exits non-zero, and a driver whose stderr lacks the line at any flush size, so leaving the
+check out is not a way to pass. A run that installs no sink prints no line.
 
 An earlier revision of §5.1 **permitted** the opposite — an encoder could hand a divisible
 run to the sink directly, saving a copy — and this contract carried a `SOFAB_PASSTHROUGH=1`

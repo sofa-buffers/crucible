@@ -97,6 +97,10 @@ struct StreamCfg
 
 static StreamCfg g_cfg;
 
+// How often the sink was handed memory outside the installed output buffer, which
+// CORELIB_PLAN §5.1.6 forbids (CONTRACT.md, "The sink never receives foreign memory").
+static unsigned long g_foreign = 0;
+
 static long env_long(const char *name)
 {
     const char *v = std::getenv(name);
@@ -291,7 +295,12 @@ static EncodeOutcome encode_via(const message::Probe &m)
         if (cap == 0) cap = 1;
         std::shared_ptr<std::uint8_t[]> buf(new std::uint8_t[cap]);
         {
-            sofab::OStream os{[&r](std::span<const std::uint8_t> s) {
+            // as integers: comparing pointers into different objects is unspecified
+            const auto base = reinterpret_cast<std::uintptr_t>(buf.get());
+            sofab::OStream os{[&r, base, cap](std::span<const std::uint8_t> s) {
+                                  const auto at = reinterpret_cast<std::uintptr_t>(s.data());
+                                  if (s.size() > cap || at < base || at - base > cap - s.size())
+                                      ++g_foreign;
                                   r.bytes.insert(r.bytes.end(), s.begin(), s.end());
                               },
                               buf, cap};
@@ -411,6 +420,16 @@ int main()
 
         decode_and_report(buf.data(), n, stdout);
         std::fflush(stdout);
+    }
+    if (g_cfg.enc == StreamCfg::EncStream && !g_cfg.fail)
+    {
+        std::fprintf(stderr, "crucible-cpp: foreign sink handovers=%lu\n", g_foreign);
+        if (g_foreign)
+        {
+            std::fprintf(stderr, "crucible-cpp: CORELIB_PLAN §5.1.6: a sink only ever receives "
+                                 "bytes inside the installed output buffer\n");
+            return 1;
+        }
     }
     return 0;
 }
