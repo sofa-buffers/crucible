@@ -300,6 +300,13 @@ on. A second run after any vendor checkout re-settles and reproduces the baselin
 Nothing here rests on the polluted runs; every camp above was re-verified against the clean
 full-box state.
 
+## The one-byte-finer offset was settled the other way
+
+Addendum (b) above calls typescript's `R` on `overindex_trunc_in_fixlen_word` correct. The
+spec has since ruled otherwise: CORELIB_PLAN §4.1.1 gives an unfinished varint no value, and
+names this case, so the verdict is `I` until the `fixlen_word` ends. The whole roster answers
+`I`, and `sweep_framing` asserts it since 2027-01-02 (`overidx_*`, crucible#207).
+
 ## Resolution
 
 **Impls:** generated code — `maxlen`/`count`/element id are schema facts (§7: *"detected — and reported — by generated code"*); per-backend, since the camps differ per row rather than sharing one helper · **Axis:** verdict
