@@ -152,8 +152,8 @@ triage stays human (the corelibs are other repos; cross-repo auto-filing is a la
 step). `fuzz_time` (default 600 s) is overridable via manual dispatch; it is the C
 pacemaker's budget, and every other engine gets a share of it (`nightly.yml` lists them).
 
-**A non-blocking step that fails turns the run red at the end.** The fuzz engines and both
-cluster steps are `continue-on-error` — a Go panic is a finding to upload, not a reason to stop
+**A non-blocking step that fails turns the run red at the end.** The fuzz engines, both
+cluster steps and both chunk steps are `continue-on-error` — a Go panic is a finding to upload, not a reason to stop
 the job — and GitHub then reports a failed one as a success, in the UI and in the jobs API. So
 each of them carries an `id`, and the last step (`scripts/check-nightly-steps.py`, after the
 artifact upload) reads `steps.<id>.outcome`: every failure becomes an error annotation, a row in
@@ -162,7 +162,8 @@ the job summary, and a red run. The red run is the signal; it still blocks nothi
 
 **`nightly.yml` is two jobs, and the second one is the oracle.** `fuzz` runs the thirteen
 engines and uploads the grown corpus as `nightly-<run_id>`; `cluster` downloads that
-artifact and runs both cluster steps, uploading its report as `nightly-clusters-<run_id>`.
+artifact and runs both cluster steps, uploading its report as `nightly-clusters-<run_id>`,
+then the two chunk steps.
 They are separate jobs because they were one until 2026-10-13 and the fuzzing grew into the
 whole ceiling: 38231657547 was cancelled at 2h0m45s with the probe cluster step 2 min in and
 the union step not started, so that night produced a corpus and no verdict. Two consequences
@@ -173,11 +174,19 @@ cache, so a missing upload fails it loudly instead of quietly clustering an empt
 deliberately does not ship `results/CLUSTERS.md`, because shipping the checked-out copy made
 a dead cluster step look like a report.
 
+**The grown corpora are also fed in pieces.** The cluster steps replay every record whole, so
+after them `run-chunked.sh --modes chunk,scrub` runs over `corpus/interesting-union` and
+`corpus/interesting`, four drivers at a time (`CHUNK_JOBS`). Each step has its own
+`timeout-minutes`: a step that hits it fails and is reported, a cancelled job is not. A driver
+that exceeds the feed cap is reported as `[TIMEOUT]` and the others are still checked; the cap
+grows with the corpus, and `CHUNK_FEED_TIMEOUT` overrides it. The `split` mode is left out,
+because it costs one run per byte of the longest input (crucible#203).
+
 **A cancelled job reports nothing.** `check-nightly-steps.py` runs as the last step of each
 job and turns a failed non-blocking step red, but a cancellation kills that step too, so the
 run reads as `cancelled` rather than red — the 10-12 failure was invisible twice over. The
 `timeout-minutes` are set with headroom against the measured wall clock for that reason
-(`fuzz` 150 against ~117 min measured, `cluster` 120), but the gap is not a monitor: nothing
+(`fuzz` 150 against ~117 min measured, `cluster` 150: about 12 min of clustering plus the chunk steps' own limits of 30 and 90), but the gap is not a monitor: nothing
 currently notices a cancellation. That is still open (crucible#202).
 
 **The cron time is a request, not a promise.** Scheduled runs queue on GitHub's
