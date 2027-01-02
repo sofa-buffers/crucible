@@ -1,6 +1,6 @@
 # CI — continuous differential fuzzing (Phase 4)
 
-Three GitHub Actions workflows (`.github/workflows/`) turn Crucible from
+Four GitHub Actions workflows (`.github/workflows/`) turn Crucible from
 "a differential fuzzer someone runs by hand" into one that **keeps** catching drift
 as the corelibs churn. See PLAN §10/§12.
 
@@ -9,6 +9,7 @@ as the corelibs churn. See PLAN §10/§12.
 | [`image.yml`](../.github/workflows/image.yml) | `.devcontainer/Dockerfile` change · weekly · manual | — | build the 14-toolchain image (incl. the Dart SDK and the Kotlin toolchain — Gradle, kotlinc and Kotlin/Native), push to GHCR |
 | [`replay.yml`](../.github/workflows/replay.yml) | every push to `main` · every PR | **yes** | the catalog + participation checks; one `prepare` job (bootstrap + the prerequisite checks), then six parallel jobs that build the drivers and run every **green** gate |
 | [`nightly.yml`](../.github/workflows/nightly.yml) | 02:42 UTC daily (dispatched late; see below) · manual | no | two jobs: `fuzz` (grow the corpus, upload it) → `cluster` (cluster it against the baselines, upload the report) |
+| [`nightly-watch.yml`](../.github/workflows/nightly-watch.yml) | every 6 h · after each nightly on `main` · manual | no | red when the nightly was skipped or cancelled |
 
 ## The image (`image.yml`) — the linchpin
 
@@ -33,7 +34,7 @@ otherwise stay at whatever was current at the last Dockerfile change.
 
 ## The replay gate (`replay.yml`) — blocking
 
-Eight jobs. **`catalog`** needs no drivers at all and runs beside the others. It carries these checks: `scripts/driver-audit.sh`, the per-driver participation ledger (every roster entry must declare what the gates need to place it), the static half of `scripts/check-family-copies.py` (every copy of family logic listed with a verdict, every materialized walker naming every schema kind), the offline sofabgen-pick rule (`check-sofabgen-pick.py`), `check-nightly-steps.py --lint` (every `continue-on-error` step of the nightly carries an `id`, see below), and `check-catalog.py`, which asserts that
+Eight jobs. **`catalog`** needs no drivers at all and runs beside the others. It carries these checks: `scripts/driver-audit.sh`, the per-driver participation ledger (every roster entry must declare what the gates need to place it), the static half of `scripts/check-family-copies.py` (every copy of family logic listed with a verdict, every materialized walker naming every schema kind), the offline sofabgen-pick rule (`check-sofabgen-pick.py`), `check-nightly-steps.py --lint` (every `continue-on-error` step of the nightly carries an `id`, see below), `check-nightly-ran.py --selftest` (the rule behind `nightly-watch.yml`), and `check-catalog.py`, which asserts that
 `results/FINDINGS.md` and its write-ups declare the same state:
 
 ```sh
@@ -186,8 +187,14 @@ because it costs one run per byte of the longest input (crucible#203).
 job and turns a failed non-blocking step red, but a cancellation kills that step too, so the
 run reads as `cancelled` rather than red — the 10-12 failure was invisible twice over. The
 `timeout-minutes` are set with headroom against the measured wall clock for that reason
-(`fuzz` 150 against ~117 min measured, `cluster` 120 against ~20 min), but the gap is not a monitor: nothing
-currently notices a cancellation. That is still open (crucible#202).
+(`fuzz` 150 against ~117 min measured, `cluster` 120 against ~20 min), but headroom is not a monitor.
+
+**`nightly-watch.yml` is the monitor.** `scripts/check-nightly-ran.py` looks at the nightly's
+runs on `main` and turns red when the newest one is older than 36 h (a schedule GitHub dropped
+leaves no run to turn red) or when the last finished one ended as anything but success or
+failure. It stays red until a later nightly finishes. It is a scheduled workflow itself, so
+GitHub can delay or drop it as well; that is why it runs every 6 h. If GitHub disables the
+repository's schedules altogether, it goes quiet together with the nightly.
 
 **The cron time is a request, not a promise.** Scheduled runs queue on GitHub's
 shared scheduler and are dispatched under load, so "nightly" regularly arrives in the

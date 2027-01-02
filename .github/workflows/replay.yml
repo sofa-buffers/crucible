@@ -70,6 +70,10 @@ jobs:
       - name: Nightly non-blocking steps are reportable (static)
         run: python3 scripts/check-nightly-steps.py --lint
 
+      # The rule by which nightly-watch.yml calls a nightly missing or cancelled.
+      - name: Which nightly counts as missing (offline rule)
+        run: python3 scripts/check-nightly-ran.py --selftest
+
   # ---------------------------------------------------------------------------------------
   # The driver gates run as parallel jobs. They share ONE bootstrap: `prepare` fetches the
   # corelibs and sofabgen once, runs the checks without which every other job's result would
