@@ -13,6 +13,20 @@ superseded; trust `FINDINGS.md` for the current tally.
 
 ---
 
+## 2027-01-02 — ARCHITECTURE.md is a map again
+
+`docs/ARCHITECTURE.md` goes from 108 KB to 22 KB. It had grown dated history and table cells of up
+to 4700 characters, and several statements were no longer true: only go checks the sink, Kotlin has
+no `limits` tag, the tolerance axis is red, the C fuzzer is not structure-aware, go does not honour
+the chunk variables.
+
+**Decision: one or two sentences per component; the detail lives in the header of the file that
+owns it.** No dates, no growing counts. What had no other owner is in sections of its own: which
+family is under test, the materialized form, the sweep expectations, the per-language notes. The
+old text is in git history (`git show d3e4346:docs/ARCHITECTURE.md`).
+
+`engine/mutator/DESIGN.md` describes the mutator as it is instead of how to build it.
+
 ## 2027-01-02 — The docs are cleaned up, and the nightly uploads its real cluster report
 
 **The nightly's cluster report was never one.** `oracle/cluster.py` only prints; the artifact held
