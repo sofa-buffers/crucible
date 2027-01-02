@@ -114,10 +114,8 @@ this diverging again the next time either side changes.
 
 ## Effect on the Crucible gates
 
-`typescript` is held out of `scripts/run-chunked.sh`'s opt-in roster while this is open, alongside
-`zig` (F-0058 residual, generator#295). It stays in the **encode** roster, which is unaffected.
-Recorded in `docs/TODO.md` with the finding named, so it can be lifted mechanically when this
-closes.
+While this was open, `typescript` was held out of `scripts/run-chunked.sh`'s opt-in roster, alongside
+`zig` (F-0058 residual, generator#295). It stayed in the **encode** roster.
 
 ## What this says about the corpus
 

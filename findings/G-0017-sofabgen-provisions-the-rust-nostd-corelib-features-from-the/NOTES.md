@@ -7,7 +7,7 @@
 used wire types. **Re-verified on CI build `0.0.0-20260723154129-241dc8f44efb`:** the wiretype (§7.3) union
 sweep (drivers built against `probe-union`) is green — 77 vectors, 0 divergences — so the no-std decoder
 now skips a mis-typed/unknown array or fp64 field instead of rejecting it. Finding
-[`F-0027`](../findings/F-0027-nostd-feature-gated-skip-rejects-array-fp64/NOTES.md). Was generator-primary,
+[`F-0027`](../F-0027-nostd-feature-gated-skip-rejects-array-fp64/NOTES.md). Was generator-primary,
 **corelib-rs-no-std implicated** (the F-0010 "occasionally both" shape). Found 2026-07-22 by the WP-01
 union pass of the wiretype (§7.3) sweep — the first sweep run against a schema (`probe-union`) that
 declares **no array and no fp field**.

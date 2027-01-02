@@ -37,8 +37,8 @@ malformed inputs onto one garbage value instead of rejecting them.
 
 Clustering the 309 pacemaker-discovered inputs, corelib-cpp is the outlier in a
 large fraction of the clusters — it appears accepting (or decoding to a different
-value than the rest) in ~10 of the top ~12 root-cause clusters (see
-`results/CLUSTERS.md`). After the F-0001 truncated-input split, this is the
+value than the rest) in ~10 of the top ~12 root-cause clusters (the
+first pacemaker run, 2026-07). After the F-0001 truncated-input split, this is the
 biggest divergence generator in the family.
 
 ## Why it matters

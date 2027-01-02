@@ -42,3 +42,6 @@ __pycache__/
 
 # scripts/roster.sh build stamps (SKIP_BUILD)
 /drivers/.roster-build-*
+
+# what the nightly's cluster job uploads
+/cluster-report/

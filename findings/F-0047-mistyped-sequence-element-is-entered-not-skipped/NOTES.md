@@ -91,7 +91,8 @@ matching end, descending into nested sequences and tracking depth"*).
 `sweep_empty_frame` and F-0023's vector both exercise the mistyped/empty sequence element.
 Nothing exercises a skipped sequence **carrying a child** — the same gap F-0044 exposed for
 unknown ids. One axis covers both: *skipped sequence × {empty, scalar child, string child,
-nested sequence child}*, at every sequence position. See `docs/TODO.md`.
+nested sequence child}*, at every sequence position. `sweep_unknown_seq`
+sweeps the unknown-id half now.
 
 ## Repro
 

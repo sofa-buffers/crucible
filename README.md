@@ -26,7 +26,7 @@ bytes to every corelib and fails when they **disagree**.
 > question that actually matters for a shared wire format. Sanitizers (ASan/UBSan)
 > are only a **second net**.
 
-Sibling to [`arena`](../arena) (which measures speed/size). Crucible reuses arena's
+Sibling to [`arena`](https://github.com/sofa-buffers/arena) (which measures speed/size). Crucible reuses arena's
 proven shape — vendor every corelib, one uniform per-language driver contract, one
 schema, one runner — but builds the corelibs **instrumented** (sanitizers +
 coverage) instead of optimized, which is why it lives in its own repo.
@@ -37,7 +37,7 @@ coverage) instead of optimized, which is why it lives in its own repo.
    seed / structured / mutated bytes
                  │
                  ▼   fan out the SAME bytes to every implementation
-   ┌────────┬────────┬────────┬───────┬──────── … 15 drivers
+   ┌────────┬────────┬────────┬───────┬──────── … every driver
    ▼        ▼        ▼        ▼       ▼
  C(san)   Rust      Go      Java   Python   …        each: decode → re-encode
    │        │        │        │       │                    → one canonical line
@@ -110,9 +110,7 @@ everyone else's.
 `run.sh` prints, per driver, its built binary, then the differential result:
 
 ```
-6 inputs × 17 drivers (c, go, rust-std, rust-nostd, cpp, cpp-fixed, cpp-c-cpp, cpp-c-cpp-dyn,
-  py-cython, py-pure, java, typescript, csharp, zig, dart, kotlin-jvm, kotlin-native):
-  0 divergence(s) (0 crash, 0 timeout), 0 warning(s)
+<n> inputs × <m> drivers (c, go, rust-std, …): 0 divergence(s) (0 crash, 0 timeout), 0 warning(s)
 ```
 
 No toolchains in the bare workspace — everything runs inside
@@ -297,7 +295,7 @@ thousands of rows for a handful of real bugs. Clustering groups them by
 causes collapse to one entry, ranked by size with a minimal representative.
 
 ```sh
-CLUSTER=1 CORPUS=corpus/interesting ./scripts/run.sh   # inventory → results/CLUSTERS.md
+CLUSTER=1 CORPUS=corpus/interesting ./scripts/run.sh   # prints one entry per root cause
 ```
 
 ### 9. Chunk invariance (`scripts/run-chunked.sh`)
@@ -406,7 +404,7 @@ catalog and the acceptance test that verifies each fix when it lands.
 | `engine/structured/` | structured-value generator (cross-encode) + the structural sweep framework (`sweep_*.py`, shared position model, two-oracle runner) + the materialized-value reference (`materialize.py`) and schema-type-table generator (`schema.py`) |
 | `corpus/` | `seeds/` (green gate), `structured/` (cross-encode gate), `limits/`, `interesting/`, `crashes/` |
 | `findings/` | one dir per finding — minimized reproducer(s) + a NOTES.md write-up |
-| `results/` | [`FINDINGS.md`](results/FINDINGS.md) (the catalog) + `CLUSTERS.md` (cluster inventory) |
+| `results/` | [`FINDINGS.md`](results/FINDINGS.md) (the catalog) + `known-clusters*.txt` (the explained camps a clustering is compared with) |
 | `corpus/regression/` | resolved-findings gate — every fixed finding's reproducer, green in CI |
 | `scripts/` | `bootstrap`, `run`, `cross-encode`, `run-union`, `run-limits`, `run-ref`, `fuzz`, `sweep`, `materialize`, `check-ref-codegen` |
 | `.devcontainer/` | fuzzing toolchains (clang/libFuzzer, cargo-fuzz, Jazzer, Atheris, SharpFuzz, Jazzer.js) |

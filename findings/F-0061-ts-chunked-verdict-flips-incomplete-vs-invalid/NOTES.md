@@ -267,9 +267,9 @@ participates.
 
 ## Effect on the Crucible gates
 
-`typescript` stays out of `scripts/run-chunked.sh`'s opt-in roster — it was held out for F-0060 and
-the reason simply changed. It remains in the **encode** roster, unaffected. `docs/TODO.md` carries
-the re-add item, now naming this finding.
+At filing, `typescript` stayed out of `scripts/run-chunked.sh`'s opt-in roster — it was held out for F-0060 and
+the reason simply changed. It remains in the **encode** roster, unaffected. It is
+back in both since the fix (see above).
 
 ## The lesson, again
 

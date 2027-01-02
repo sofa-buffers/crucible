@@ -1,4 +1,4 @@
-# CI — continuous differential fuzzing (Phase 4)
+# CI — continuous differential fuzzing
 
 Four GitHub Actions workflows (`.github/workflows/`) turn Crucible from
 "a differential fuzzer someone runs by hand" into one that **keeps** catching drift
@@ -6,7 +6,7 @@ as the corelibs churn. See PLAN §10/§12.
 
 | workflow | trigger | blocking? | what it does |
 |---|---|---|---|
-| [`image.yml`](../.github/workflows/image.yml) | `.devcontainer/Dockerfile` change · weekly · manual | — | build the 14-toolchain image (incl. the Dart SDK and the Kotlin toolchain — Gradle, kotlinc and Kotlin/Native), push to GHCR |
+| [`image.yml`](../.github/workflows/image.yml) | `.devcontainer/Dockerfile` change · weekly · manual | — | build the toolchain image, push to GHCR |
 | [`replay.yml`](../.github/workflows/replay.yml) | every push to `main` · every PR | **yes** | the catalog + participation checks; one `prepare` job (bootstrap + the prerequisite checks), then six parallel jobs that build the drivers and run every **green** gate |
 | [`nightly.yml`](../.github/workflows/nightly.yml) | 02:42 UTC daily (dispatched late; see below) · manual | no | two jobs: `fuzz` (grow the corpus, upload it) → `cluster` (cluster it against the baselines, upload the report) |
 | [`nightly-watch.yml`](../.github/workflows/nightly-watch.yml) | every 6 h · after each nightly on `main` · manual | no | red when the nightly was skipped or cancelled |
@@ -38,7 +38,7 @@ Eight jobs. **`catalog`** needs no drivers at all and runs beside the others. It
 `results/FINDINGS.md` and its write-ups declare the same state:
 
 ```sh
-python3 scripts/check-catalog.py   # index is current + every closed finding declares its guard
+python3 scripts/check-catalog.py   # index is current + every closed finding declares its guard + no dead relative link
 python3 scripts/gen-findings.py     # ... and this is what regenerates it
 ```
 
@@ -117,10 +117,9 @@ CORPUS=corpus/regression ./scripts/run-chunked.sh --modes chunk,scrub   # ...and
 - **Corelibs pinned to `main`** on purpose: Crucible is a *conformance* fuzzer, so a
   red gate on an upstream regression is exactly the signal we want — it's how we
   work by hand.
-- **Open findings diverge by design** (F-0004, F-0017) and are kept OUT of
-  these green corpora — they live in `findings/` until fixed. When a fix lands, its
-  reproducer converges and can be promoted into a green gate (as F-0008/F-0009 and
-  the rest of the resolved findings already were — see `corpus/regression/`).
+- **An open finding diverges by design** and is kept OUT of these green corpora: it lives
+  in `findings/` until fixed. When the fix lands, its reproducer converges and is promoted
+  into `corpus/regression/`.
 - The comparator's **per-driver timeout** keeps a hanging driver from wedging the
   job (reported as a `[TIMEOUT]` finding, so a regressed DoS still fails the gate).
 
@@ -129,7 +128,7 @@ CORPUS=corpus/regression ./scripts/run-chunked.sh --modes chunk,scrub   # ...and
 The C pacemaker (libFuzzer + the structure-aware mutator, `engine/mutator/`) grows
 `corpus/interesting`; that grown corpus is replayed through the whole roster and
 auto-clustered by root cause. Crashes, the interesting corpus, and
-`results/CLUSTERS.md` are uploaded as artifacts. The corpus is `actions/cache`d so
+the cluster report are uploaded as artifacts. The corpus is `actions/cache`d so
 coverage **compounds** night over night.
 
 A **union engine** (block path and, separately, the feed/finish streaming target) runs the same pacemaker on `schema/probe-union-deep.sofab.yaml`
@@ -171,9 +170,9 @@ the union step not started, so that night produced a corpus and no verdict. Two 
 worth knowing. **The corpus is uploaded before any oracle runs**, so a failure in `cluster`
 cannot cost the night's fuzzing — and `cluster` takes it from the artifact rather than the
 cache, so a missing upload fails it loudly instead of quietly clustering an empty checkout.
-**Two artifacts, and the second one existing is the signal that the oracle ran** — `fuzz`
-deliberately does not ship `results/CLUSTERS.md`, because shipping the checked-out copy made
-a dead cluster step look like a report.
+**Two artifacts, and the second one is the signal that the oracle ran**: it holds what the two
+cluster steps printed, `probe.txt` and `union.txt`. An empty file means that step died before
+it clustered anything.
 
 **The grown corpora are also fed in pieces.** The cluster steps replay every record whole, so
 after them `run-chunked.sh --modes chunk,scrub` runs over `corpus/interesting-union` and

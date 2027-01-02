@@ -61,8 +61,7 @@ by hand. Change the write-up and regenerate; `scripts/check-catalog.py` fails th
 the two disagree, which is a stale index rather than a drifted one.
 
 Chronology and decisions are **not** here — they are in
-[`../docs/STATUS-LOG.md`](../docs/STATUS-LOG.md). Raw camps are in
-[`CLUSTERS.md`](CLUSTERS.md).
+[`../docs/STATUS-LOG.md`](../docs/STATUS-LOG.md).
 """
 
 TOKENS = {"resolved": "✅", "open": "🔴", "by-design": "⚪"}

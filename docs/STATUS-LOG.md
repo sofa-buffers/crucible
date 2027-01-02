@@ -7,12 +7,26 @@ which decisions were taken and why, and where the build deviates from PLAN. This
 - The current as-built state is [`ARCHITECTURE.md`](ARCHITECTURE.md).
 - Per-finding truth (root cause, resolution, links) and codegen defects (G-00NN) are
   in [`../results/FINDINGS.md`](../results/FINDINGS.md).
-- Root-cause clusters are in [`../results/CLUSTERS.md`](../results/CLUSTERS.md).
 
 Entries below are append-only and may contain running totals that were later
 superseded; trust `FINDINGS.md` for the current tally.
 
 ---
+
+## 2027-01-02 — The docs are cleaned up, and the nightly uploads its real cluster report
+
+**The nightly's cluster report was never one.** `oracle/cluster.py` only prints; the artifact held
+the checked-in `results/CLUSTERS.md`, last edited 2026-08-16 (run 53123774524: byte for byte the
+same file). The cluster steps write `probe.txt` and `union.txt` now, and those are uploaded.
+
+**Decision: `results/CLUSTERS.md` is deleted.** It was called generated, but it was a hand-written
+diary of clustering runs until August, and nothing read it. Its two lasting lessons are in the
+`check-nightly` skill: `TIMEOUT=30`, and how to minimize a corpus without losing root causes. The
+rest is in git history.
+
+Counts of drivers, languages and inputs that had drifted (15, 17, 13, 238) now point to
+`drivers/roster` or are gone. References to the removed `docs/TODO.md` say what came of the item.
+`check-catalog.py` fails on a relative Markdown link without a target.
 
 ## 2027-01-02 — Large chunks, and the chunk oracle names the cut itself
 
@@ -3020,7 +3034,7 @@ the two situations you are in.
 *This does not make the baseline survive a roster change — nothing here does, and the file still has
 to be re-recorded.* What changed is that the run now states the truth about itself. The useful half —
 comparing camps modulo drivers absent from the baseline, so a driver *joining* a camp does not
-invalidate the row and only a driver *moving* does — is in [`TODO.md`](TODO.md) at roughly four
+invalidate the row and only a driver *moving* does — is in `TODO.md` at roughly four
 hours, because it needs care not to mask real movement.
 
 *The test found a bug in the test's own subject, which is the point of writing tests before
@@ -3198,7 +3212,7 @@ codegen defects whose reproducer is generated source, not a wire input — not a
 *Three questions that had been open for ten days answered by measuring them.* The two unattributed
 cluster camps from nightly 31074707585 and F-0061's set-aside `r1` are all **0 divergences across
 fifteen drivers** today; the camps were the verdict-timing shape F-0043 owned, and F-0043 closed
-this morning. All three items are checked off in [`TODO.md`](TODO.md) with the measurement, not with
+this morning. All three items are checked off in `TODO.md` with the measurement, not with
 an argument.
 
 *The dead exceptions.* `oracle/policy.yaml`'s entire `allow:` block **is not read by anything** —
@@ -3313,7 +3327,7 @@ property of the bytes: the stall stops reproducing after the first deletion and 
 drifts onto whatever camp the residue still lands in. Both phantom reproducers (2534 B, 8461 B)
 minimized to the *same* 1-byte input `06` — the representative of the long-known java camp. A
 minimizer that silently returns an artifact for a *different* bug than the one it was given is worse
-than one that fails; filed in [`TODO.md`](TODO.md) under engine & oracles.
+than one that fails; filed in `TODO.md` under engine & oracles.
 
 **Full box against the 08-11 family: eleven gates green, two drivers repaired for upstream API breaks, the encode gate re-based on the rewritten §5.1, F-0061 down to one input (2026-08-11).**
 Run against sofabgen `0.0.0-20260811122938-1a44ef44d5fe` (a main CI build, no release) with every
@@ -4383,7 +4397,7 @@ cause.** ~174 M execs under ASan+UBSan against corelib-c-cpp `17f9a8e`, whose
 (+688). Re-clustering the grown corpus gives 15 clusters again, every one mapping onto a
 catalogued finding at unchanged camps; of the +300 diverging inputs, 286 are the benign java
 soft axis and the remaining 14 spread over three known findings. Details in
-[`../results/CLUSTERS.md`](../results/CLUSTERS.md).
+`results/CLUSTERS.md`.
 
 *Two operational facts worth not re-learning.* `-jobs=4` does **not** mean four concurrent
 jobs: libFuzzer defaults `-workers` to `ncores/2`, so on this 6-core box three ran and the

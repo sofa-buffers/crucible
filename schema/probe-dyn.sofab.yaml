@@ -10,8 +10,8 @@
 #
 # It is a HEAP-only message: the fixed-capacity/embedded profiles (corelib-c-cpp,
 # corelib-rs-no-std) refuse to generate an unbounded field without `allow_dynamic`,
-# so limit mode runs the heap targets only (cs, java, go, py, ts, cpp, rust-std,
-# zig) — see scripts/run-limits.sh and docs/STATUS.md.
+# so limit mode runs the heap targets only (the `limits` tag in drivers/roster) —
+# see scripts/run-limits.sh and docs/ARCHITECTURE.md, "Limit mode".
 #
 # Keyed `probe` so the generated type name stays `Probe`/`probe`/`message_probe_t`
 # and the schema-agnostic round-trip drivers (oracle/canonical.md) need no change.
