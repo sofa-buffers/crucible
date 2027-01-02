@@ -205,9 +205,9 @@ static std::vector<std::pair<std::size_t, std::size_t>> slices(std::size_t len)
 // status the contract requires the verdict to come from. An error that is not
 // `incomplete` is terminal and stops the feeding, per the contract.
 //
-// SOFAB_CHUNK_SCRUB copies each piece into a buffer the driver owns, feeds that, and
-// overwrites it with 0xA5 once `feed` returns. A decoder that borrowed from the chunk
-// rather than copying out of it then reads back the scrub pattern.
+// Every piece is a heap block of its exact size, freed after the call: a decoder that reads
+// past the piece, or keeps a pointer into it, is caught by ASan. SOFAB_CHUNK_SCRUB overwrites
+// it with 0xA5 first, which shows a borrowed pointer without ASan as well.
 static sofab::IStreamImpl::Result decode_streamed(const std::uint8_t *data,
                                                   std::size_t len,
                                                   message::Probe &m)
@@ -222,20 +222,12 @@ static sofab::IStreamImpl::Result decode_streamed(const std::uint8_t *data,
     // Result has no public constructor in either corelib, so the verdict is held in an
     // optional until the first feed; slices() always yields at least one piece (an
     // empty record is one empty piece), so it is always set by the time it is read.
-    std::vector<std::uint8_t> scratch;
     std::optional<sofab::IStreamImpl::Result> r;
     for (auto [off, n] : slices(len))
     {
-        if (g_cfg.scrub)
-        {
-            scratch.assign(data + off, data + off + n);
-            r.emplace(is.feed(scratch.data(), n));
-            if (n) std::memset(scratch.data(), 0xA5, n);
-        }
-        else
-        {
-            r.emplace(is.feed(data + off, n));
-        }
+        std::vector<std::uint8_t> piece(data + off, data + off + n);
+        r.emplace(is.feed(piece.data(), n));
+        if (g_cfg.scrub && n) std::memset(piece.data(), 0xA5, n);
         if (!r->ok() && !r->incomplete()) break;   // INVALID is terminal
     }
     return *r;
@@ -363,7 +355,11 @@ static void decode_and_report(const std::uint8_t *data, std::size_t len, FILE *o
     // Accept. In materialize mode (oracle/materialized.md) dump the decoded value
     // field-by-field instead of re-encoding it to wire.
     static int materialize = -1;
-    if (materialize < 0) materialize = std::getenv("SOFAB_MATERIALIZE") ? 1 : 0;
+    if (materialize < 0)
+    {
+        const char *on = std::getenv("SOFAB_MATERIALIZE");
+        materialize = on && std::strcmp(on, "1") == 0;
+    }
     if (materialize)
     {
         // GENERATED walker (materialize_gen.inc): dump the decoded value
@@ -400,7 +396,6 @@ int main()
 {
     read_stream_cfg();
     read_reuse_cfg();
-    std::vector<std::uint8_t> buf;
     for (;;)
     {
         std::uint8_t lenbytes[4];
@@ -411,7 +406,7 @@ int main()
         std::uint32_t n = (std::uint32_t)lenbytes[0] | ((std::uint32_t)lenbytes[1] << 8) |
                           ((std::uint32_t)lenbytes[2] << 16) | ((std::uint32_t)lenbytes[3] << 24);
 
-        buf.resize(n);
+        std::vector<std::uint8_t> buf(n);   // one per record: its end is the record's end
         if (n > 0 && std::fread(buf.data(), 1, n, stdin) != n)
         {
             std::fprintf(stderr, "crucible-cpp: short payload\n");

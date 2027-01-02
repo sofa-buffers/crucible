@@ -60,9 +60,10 @@ jobs:
         env:
           # actions:read on sofa-buffers/generator so bootstrap can pull the latest green
           # sofabgen CI build. The repo-scoped GITHUB_TOKEN cannot read another repo's
-          # artifacts, so create a PAT secret SOFABGEN_TOKEN. Without it, bootstrap falls
-          # back — loudly — to the latest tagged release (the run still bootstraps).
+          # artifacts, so create a PAT secret SOFABGEN_TOKEN. Without it the
+          # bootstrap fails.
           SOFABGEN_TOKEN: ${{ secrets.SOFABGEN_TOKEN }}
+          SOFABGEN_CI_REQUIRED: "1"   # never fuzz the last release unnoticed
         # The schedule fires on the default branch, so a nightly is always the `main`
         # family; a workflow_dispatch from a family branch fuzzes that branch instead.
         run: ./scripts/bootstrap.sh   # latest green sofabgen CI build (else release) + corelibs, both @ FAMILY_BRANCH
@@ -283,6 +284,7 @@ jobs:
       - name: Bootstrap (corelibs + sofabgen @ the branch under test)
         env:
           SOFABGEN_TOKEN: ${{ secrets.SOFABGEN_TOKEN }}
+          SOFABGEN_CI_REQUIRED: "1"   # never fuzz the last release unnoticed
         # The same family as `fuzz` bootstrapped: both jobs resolve FAMILY_BRANCH from the
         # ref the run was triggered on. A family fix that lands between the two jobs is in
         # this one and not in the corpus that was grown — the same caveat the single job had

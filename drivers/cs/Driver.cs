@@ -138,8 +138,9 @@ internal static class Driver
         "s" => S(Convert.ToInt64(v, CultureInfo.InvariantCulture)),
         "fp32" => F32(Convert.ToSingle(v, CultureInfo.InvariantCulture)),
         "fp64" => F64(Convert.ToDouble(v, CultureInfo.InvariantCulture)),
-        "string" => T((string)v),
-        "blob" => B((byte[])v),
+        // A null has no form here and is never printed as the default (CONTRACT.md)
+        "string" => T((string)(v ?? throw new InvalidOperationException("null string"))),
+        "blob" => B((byte[])(v ?? throw new InvalidOperationException("null blob"))),
         _ => throw new InvalidOperationException("unhandled leaf kind " + kind),
     };
 
@@ -179,8 +180,7 @@ internal static class Driver
                 int which = Convert.ToInt32(GetMember(value, "Which", out _), CultureInfo.InvariantCulture);
                 SchemaNode opt = node.Fields.Find(o => o.Id == which)
                     ?? throw new InvalidOperationException("union tag " + which + " names no option");
-                object ov = GetMember(value, opt.Name, out Type ot);
-                if (opt.Kind == "struct" && ov == null) ov = Activator.CreateInstance(ot);
+                object ov = GetMember(value, opt.Name, out _);
                 return "{" + which.ToString(CultureInfo.InvariantCulture) + ":" + Walk(opt, ov) + "}";
             }
             case "array":
@@ -251,10 +251,7 @@ internal static class Driver
         {
             SchemaNode c = fields[i];
             if (i > 0) sb.Append(';');
-            object cv = GetMember(value, c.Name, out Type ct);
-            // A nested struct member is initialized non-null by the generated code, but
-            // guard defensively (mirrors the old `?? new` walk) so a null never NREs.
-            if (c.Kind == "struct" && cv == null) cv = Activator.CreateInstance(ct);
+            object cv = GetMember(value, c.Name, out _);
             sb.Append(c.Id.ToString(CultureInfo.InvariantCulture)).Append(':').Append(Walk(c, cv));
         }
         return sb.Append('}').ToString();

@@ -73,7 +73,7 @@ any divergence fails its job:
 | `codegen` | `python3 scripts/check-ref-codegen.py` — `$ref` codegen equivalence, schema/ref-forms x 11 targets (sofabgen only, no driver build; cells checked in parallel) |
 | `roundtrip` | seed differential (`run.sh`, and inside it `check-encode-bounds.py`: no encode-bound opt-out in any build recipe, #656); `CORPUS=corpus/regression` and `CORPUS=corpus/conformance` `run.sh`; `REGEN=0 cross-encode.sh`; `sweep.sh` (every axis blocking + the union pass) |
 | `streams` | `run-chunked.sh` and `--modes chunk,scrub` over corpus/regression; `run-encode-fail.sh` (the `E` verdict, for real); `run-encode.sh`; `run-reuse.sh`; `materialize.sh` over corpus/structured and corpus/regression |
-| `schemas` | `run-union.sh`; `materialize.sh` over probe-union; `run-union-deep.sh` (differential + conformance + chunk + encode); `materialize.sh` over probe-union-deep; `run-limits.sh` |
+| `schemas` | `run-union.sh`; `materialize.sh` over probe-union; `run-union-deep.sh` (differential + conformance + chunk + encode + reuse); `materialize.sh` over probe-union-deep; `run-limits.sh` |
 | `ref-roundtrip` | `run-ref.sh --part 1` — probe-ref vs its inline twin: differential + conformance + same answers |
 | `ref-values` | `run-ref.sh --part 2` — the same pair: materialized values, chunk + encode invariance |
 
@@ -86,7 +86,7 @@ CORPUS=corpus/conformance ./scripts/run.sh  # §2/§3 canonicality seeds     (co
 REGEN=0 ./scripts/cross-encode.sh           # cross-encode / structured    (corpus/structured)
 ./scripts/sweep.sh                          # structural sweep, every axis blocking
 ./scripts/run-union.sh                      # union suite                  (corpus/union)
-./scripts/run-union-deep.sh                 # deep union suite: differential + conformance + chunk + encode (corpus/union-deep)
+./scripts/run-union-deep.sh                 # deep union suite: differential + conformance + chunk + encode + reuse (corpus/union-deep)
 ./scripts/run-matrix.sh                     # matrix suite (generated corpus)
 python3 scripts/check-ref-codegen.py        # $ref codegen equivalence: schema/ref-forms x 11 targets (sofabgen only, no build)
 ./scripts/run-ref.sh                        # $ref suite: probe-ref vs its inline twin — differential + conformance + same answers, materialized values, chunk + encode (corpus/ref)

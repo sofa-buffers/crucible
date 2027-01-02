@@ -5,7 +5,7 @@
 # the rules of a row one by one, sweep_random.py adds messages nobody thought of.
 #   1. differential and spec  -- do the drivers agree, and with oracle/spec_decoder.py (run.sh)
 #   2. conformance            -- each vector's own expectation (sweep_run.py --matrix)
-#   3. chunk and encode       -- a driver against itself (run-chunked.sh, run-encode.sh)
+#   3. chunk, encode, reuse   -- a driver against itself (run-chunked.sh, run-encode.sh, run-reuse.sh)
 #   4. materialized           -- the decoded value, again against the spec (materialize.sh)
 #
 #   ./scripts/run-matrix.sh
@@ -24,9 +24,10 @@ echo "==> [matrix] 1/4 differential, and the spec decoder" >&2
 CORPUS="$DIR" "$ROOT/scripts/run.sh" || rc=1
 echo "==> [matrix] 2/4 conformance" >&2
 python3 "$ROOT/engine/structured/sweep_run.py" --matrix || rc=1
-echo "==> [matrix] 3/4 chunk and encode invariance" >&2
+echo "==> [matrix] 3/4 chunk, encode and reuse invariance" >&2
 CORPUS="$DIR" "$ROOT/scripts/run-chunked.sh" --modes chunk,scrub || rc=1
 CORPUS="$DIR" "$ROOT/scripts/run-encode.sh" || rc=1
+CORPUS="$DIR" PRIMERS="$DIR" "$ROOT/scripts/run-reuse.sh" || rc=1
 echo "==> [matrix] 4/4 the decoded value" >&2
 CORPUS="$DIR" "$ROOT/scripts/materialize.sh" || rc=1
 

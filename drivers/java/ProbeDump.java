@@ -300,11 +300,11 @@ public final class ProbeDump {
         return sb.toString();
     }
     private static String text(Object v) {
-        byte[] b = (v == null ? "" : (String) v).getBytes(StandardCharsets.UTF_8);
+        byte[] b = ((String) v).getBytes(StandardCharsets.UTF_8);
         return "t" + b.length + ":" + hex(b);
     }
     private static String blob(Object v) {
-        byte[] b = (v == null ? new byte[0] : (byte[]) v);
+        byte[] b = (byte[]) v;
         return "b" + b.length + ":" + hex(b);
     }
 

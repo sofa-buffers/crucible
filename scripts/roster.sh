@@ -42,11 +42,13 @@ case "$cmd" in
         # depends on has changed since: the stamp covers every variable a drivers/*/build.sh
         # or materialize_gen.py reads, the CONTENT of the schema (and the *.defs.yaml it may
         # import) and of the materialized table (a mktemp path differs per run, its content
-        # does not), and the checkout (HEAD + `git status`). Any difference, a missing
+        # does not), and the checkout (HEAD, `git status` and the content of every changed or
+        # new file under drivers/). Any difference, a missing
         # binary or no stamp at all: build as usual. CI sets it so that consecutive steps on
         # one schema stop rebuilding twenty drivers each; a stale binary (a SCHEMA switch,
         # limit mode) can never be reused, because the switch changes the stamp.
-        _stampfile="$ROOT/drivers/.roster-build-${want:-all}"
+        # One stamp for all tags: they share drivers/*/build, so the last build decides.
+        _stampfile="$ROOT/drivers/.roster-build"
         _stamp=$(
             echo "tag=$want"
             for _v in LIMITS LIMCFG SANITIZE SAN CC CXX ZIG RUSTFLAGS KONAN_DATA_DIR KLIB JAR CS_TFM SOFAB_RS_CORELIB; do
@@ -59,6 +61,9 @@ case "$cmd" in
             # does not own the checkout — "dubious ownership", exit 128) would end the build
             git -C "$ROOT" rev-parse HEAD 2>/dev/null || true
             git -C "$ROOT" status --porcelain 2>/dev/null || true
+            git -C "$ROOT" diff HEAD -- drivers 2>/dev/null | cksum || true
+            (cd "$ROOT" && git ls-files -o --exclude-standard drivers 2>/dev/null | sort |
+                while IFS= read -r _f; do cksum "$_f"; done) || true
             # what bootstrap.sh installs (gitignored, so `git status` cannot see it): the
             # generator binary and each corelib's commit — not their `status`, since a
             # build leaves artifacts inside vendor/

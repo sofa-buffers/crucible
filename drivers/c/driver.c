@@ -339,10 +339,24 @@ static void read_stream_cfg(void)
     }
 }
 
+/* A heap block of exactly n bytes (n > 0), a copy of `from` if given. Its end is the end of
+ * the allocation, so ASan sees a read or a write one byte past it. */
+static uint8_t *exact(const uint8_t *from, size_t n)
+{
+    uint8_t *p = malloc(n);
+    if (!p) { fprintf(stderr, "crucible-c: oom (%zu bytes)\n", n); abort(); }
+    if (from) memcpy(p, from, n);
+    return p;
+}
+
 /* Feed the record in the given pieces through ONE decoder. k<=0, k>=len and n>=len
  * all mean one chunk holding the whole record, i.e. the one-shot feed. A length-0
  * record is ONE empty chunk, fed once as feed(NULL, 0) (CONTRACT.md rule 4), and no
  * other empty chunk is ever synthesized. Returns the last feed's verdict.
+ *
+ * Every chunk is a heap block of its exact size, freed after the call: a decoder that
+ * reads past the chunk, or keeps a pointer into it, is caught by ASan. Inside the
+ * record it would read the next bytes and nobody would notice.
  *
  * Takes its settings as arguments rather than reading g_cfg, so both the replay
  * front-end (which reads them from the environment) and the streaming fuzz
@@ -353,7 +367,6 @@ static sofab_ret_t decode_chunked(message_probe_t *m, const uint8_t *buf, size_t
 {
     message_probe__decoder_t d;
     sofab_ret_t r = SOFAB_RET_OK;
-    uint8_t *scratch = NULL;
     size_t step, off;
 
     message_probe__decoder_init(&d, m);
@@ -361,14 +374,6 @@ static sofab_ret_t decode_chunked(message_probe_t *m, const uint8_t *buf, size_t
     if (chunk > 0)                                   step = (size_t)chunk;
     else if (split > 0 && (size_t)split < len)       step = (size_t)split;
     else                                              step = len;
-
-    /* Scrub needs a buffer the driver owns, as large as the largest chunk, so that
-     * every chunk is scrubbed whatever its size. */
-    if (scrub && len > 0)
-    {
-        scratch = malloc(len);
-        if (!scratch) { fprintf(stderr, "crucible-c: oom (scrub, %zu bytes)\n", len); abort(); }
-    }
 
     off = 0;
     do
@@ -381,24 +386,19 @@ static sofab_ret_t decode_chunked(message_probe_t *m, const uint8_t *buf, size_t
         {
             r = message_probe__decoder_feed(&d, NULL, 0);   /* the empty record */
         }
-        else if (scratch)
-        {
-            /* Feed the driver-owned copy, then overwrite it. A decoder that borrowed
-             * from the chunk rather than copying out of it reads back 0xA5. */
-            memcpy(scratch, buf + off, n);
-            r = message_probe__decoder_feed(&d, scratch, n);
-            memset(scratch, 0xA5, n);
-        }
         else
         {
-            r = message_probe__decoder_feed(&d, buf + off, n);
+            uint8_t *piece = exact(buf + off, n);
+            r = message_probe__decoder_feed(&d, piece, n);
+            /* without ASan, a decoder that borrowed from the chunk reads back 0xA5 */
+            if (scrub) memset(piece, 0xA5, n);
+            free(piece);
         }
         /* INCOMPLETE mid-stream only means THOSE bytes ended mid-field; any other
          * error is terminal. */
         if (r != SOFAB_RET_OK && r != SOFAB_RET_INCOMPLETE) break;
         off += n;
     } while (off < len);
-    free(scratch);
     return r;
 }
 
@@ -450,17 +450,18 @@ static sofab_ret_t encode_via(const message_probe_t *m, uint8_t *dst, size_t dst
     {
         struct enc_acc acc;
         sofab_ostream_t os;
-        uint8_t small[MESSAGE_PROBE__MAX_SIZE];
-        size_t cap = g_cfg.flush > 0 ? (size_t)g_cfg.flush : sizeof(small);
+        uint8_t *small;
+        size_t cap = g_cfg.flush > 0 ? (size_t)g_cfg.flush : MESSAGE_PROBE__MAX_SIZE;
         sofab_ret_t r;
         acc.len = 0;
         if (cap == 0) cap = 1;
-        if (cap > sizeof(small)) cap = sizeof(small);
+        if (cap > MESSAGE_PROBE__MAX_SIZE) cap = MESSAGE_PROBE__MAX_SIZE;
+        small = exact(NULL, cap);
         acc.buf = small;
         acc.cap = cap;
         sofab_ostream_init(&os, small, cap, 0, enc_flush_cb, &acc);
         r = message_probe__encode_to(&os, m);
-        if (r != SOFAB_RET_OK) return r;
+        if (r != SOFAB_RET_OK) { free(small); return r; }
         /* sofab_ostream_flush has no failure code: it drains the tail through the
          * callback and returns how many bytes that was. Hold it to that -- a tail it
          * reported but did not deliver would otherwise leave a truncated `A`. */
@@ -474,6 +475,7 @@ static sofab_ret_t encode_via(const message_probe_t *m, uint8_t *dst, size_t dst
                 abort();
             }
         }
+        free(small);
         if (acc.len > dstlen) return SOFAB_RET_E_BUFFER_FULL;
         memcpy(dst, acc.bytes, acc.len);
         *used = acc.len;
@@ -517,7 +519,11 @@ static void decode_and_report(const uint8_t *buf, size_t len, FILE *out)
     /* Accept. In materialize mode (oracle/materialized.md) dump the decoded value
      * via the object descriptor instead of re-encoding it to wire. */
     static int materialize = -1;
-    if (materialize < 0) materialize = getenv("SOFAB_MATERIALIZE") ? 1 : 0;
+    if (materialize < 0)
+    {
+        const char *on = getenv("SOFAB_MATERIALIZE");
+        materialize = on && strcmp(on, "1") == 0;
+    }
     if (materialize) {
         fputs("A ", out);
         md_obj(out, &message_probe__descr, (const uint8_t *)&m);
@@ -532,11 +538,21 @@ static void decode_and_report(const uint8_t *buf, size_t len, FILE *out)
      * with no sink behind it, so a message that does not fit is REFUSED
      * (SOFAB_RET_E_BUFFER_FULL) instead of truncated, and the `E` mapping below runs
      * for real. In C that destination is exactly what the caller-buffer encode takes,
-     * so the axis is a smaller `dstlen` and nothing else. */
-    sofab_ret_t er = g_cfg.fail > 0
-        ? message_probe__encode(&m, enc, (size_t)g_cfg.fail < sizeof(enc)
-                                        ? (size_t)g_cfg.fail : sizeof(enc), &used)
-        : encode_via(&m, enc, sizeof(enc), &used);
+     * so the axis is a smaller `dstlen` and nothing else: a block of exactly that size,
+     * so that writing past it is seen. */
+    sofab_ret_t er;
+    if (g_cfg.fail > 0)
+    {
+        size_t room = (size_t)g_cfg.fail < sizeof(enc) ? (size_t)g_cfg.fail : sizeof(enc);
+        uint8_t *dst = exact(NULL, room);
+        er = message_probe__encode(&m, dst, room, &used);
+        if (er == SOFAB_RET_OK) memcpy(enc, dst, used);
+        free(dst);
+    }
+    else
+    {
+        er = encode_via(&m, enc, sizeof(enc), &used);
+    }
     if (er != SOFAB_RET_OK)
     {
         /* The decode ACCEPTED and the re-encode of that value was REFUSED: the `E`
@@ -775,9 +791,6 @@ static int read_exact(void *dst, size_t n)
 
 int main(void)
 {
-    uint8_t *buf = NULL;
-    size_t cap = 0;
-
     read_stream_cfg();
 
     for (;;)
@@ -790,20 +803,14 @@ int main(void)
         uint32_t n = (uint32_t)lenbytes[0] | ((uint32_t)lenbytes[1] << 8) |
                      ((uint32_t)lenbytes[2] << 16) | ((uint32_t)lenbytes[3] << 24);
 
-        if (n > cap)
-        {
-            uint8_t *nb = realloc(buf, n);
-            if (!nb) { fprintf(stderr, "crucible-c: oom (%u bytes)\n", n); free(buf); return 1; }
-            buf = nb;
-            cap = n;
-        }
+        uint8_t *buf = n ? exact(NULL, n) : NULL;   /* its end is the record's end */
         if (n > 0 && !read_exact(buf, n)) { fprintf(stderr, "crucible-c: short payload\n"); free(buf); return 1; }
 
-        decode_and_report(n ? buf : NULL, n, stdout);
+        decode_and_report(buf, n, stdout);
+        free(buf);
         fflush(stdout);
     }
 
-    free(buf);
     if (g_cfg.enc == ENC_STREAM && !g_cfg.fail)
     {
         fprintf(stderr, "crucible-c: foreign sink handovers=%lu\n", g_foreign);

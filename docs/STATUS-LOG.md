@@ -13,6 +13,22 @@ superseded; trust `FINDINGS.md` for the current tally.
 
 ---
 
+## 2027-01-02 — The small weaknesses of the suite review (crucible#306)
+
+- **C and C++ give ASan something to see.** Every record, every chunk and every short destination is
+  a heap block of its exact size. Before, a read past a chunk ended inside the record, and a write
+  past a short destination inside a larger array.
+- **The go driver** asks `NewEncoderSink` whether a buffer is too small. It used to compare the
+  constant itself, so the corelib's refusal was never tested.
+- **The C# and Java walkers** fail on a `null` instead of printing the default.
+- `SOFAB_MATERIALIZE` means `1` in C and C++ too; any value used to switch it on.
+- **`cluster.py`** reports an input on which all drivers print the same forbidden line.
+- **`roster.sh`** keeps one stamp for all tags, which share their build folders, and sees a second
+  edit to a file under `drivers/`.
+- A gate without participants fails. The reuse gate runs over the deep union and the matrix schema.
+- **`SOFABGEN_CI_REQUIRED`** is set in the workflows: a token that stopped working used to mean
+  testing the last release. Decision: a pull request from a fork has no token and still falls back.
+
 ## 2027-01-02 — A decoder written from the spec judges every gate; matrices
 
 The second half of the suite review: what the gates never looked at.

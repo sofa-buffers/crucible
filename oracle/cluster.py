@@ -21,6 +21,7 @@ import sys
 
 from comparator import (run_driver, parse, read_corpus, CRASH, TIMEOUT,
                         default_timeout)
+from nan import noncanonical_nan
 from projection import NUL_PROJECTION, related
 
 
@@ -58,6 +59,14 @@ def verdict_tag(line):
     return {"A": "accept", "R": "reject", "E": "encode-refused"}.get(v, v), p
 
 
+def forbidden(line):
+    """What no driver may print, so that all of them printing it is a camp and not agreement:
+    a refused re-encode, a line outside the grammar, a NaN with other bits (canonical.md)."""
+    tag, payload = verdict_tag(line)
+    return tag not in ("accept", "reject", "I", "L") or \
+        tag == "accept" and noncanonical_nan(payload) is not None
+
+
 def signature(outputs):
     """(cluster-key, groups) for a divergent input, or None if all agree.
     groups: {output_line: [driver_names]}. key drops the accepted value, keeping
@@ -70,7 +79,7 @@ def signature(outputs):
         if line is None:
             continue  # unknown (driver died earlier and we couldn't recover)
         groups.setdefault(line, []).append(name)
-    if len(groups) <= 1:
+    if not groups or len(groups) == 1 and not forbidden(next(iter(groups))):
         return None
     tags = {line: verdict_tag(line)[0] for line in groups}
     if len(groups) == 2 and all(t == "accept" for t in tags.values()):

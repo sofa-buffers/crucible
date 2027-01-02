@@ -135,18 +135,6 @@ func parseStreamCfg() {
 		}
 		flushSize = n
 	}
-	// CORELIB_PLAN §5.1: a size at or above the declared MIN_OUTPUT_BUFFER MUST work;
-	// one below it MUST be refused where the buffer is handed over — exit 3. Refusing
-	// is the *required* answer there, not a failure: it is what stops a port from
-	// declaring a high floor to dodge the hard sizes and then quietly accepting them.
-	// corelib-go exports the constant (2 x maxVarintLen = 20); drivers/go/meta restates
-	// it as min_output_buffer, which is what sizes the gate's sweep.
-	if encSurface == "stream" && flushSize > 0 && flushSize < sofab.MinOutputBuffer {
-		fmt.Fprintf(os.Stderr, "crucible-go: SOFAB_FLUSH=%d is below this port's "+
-			"MIN_OUTPUT_BUFFER=%d — refused at the handover (CORELIB_PLAN §5.1)\n",
-			flushSize, sofab.MinOutputBuffer)
-		os.Exit(3)
-	}
 }
 
 // announceCfg prints the resolved configuration on stderr (never parsed). Stdout is
@@ -248,7 +236,13 @@ func encodeVia(m *msg.Probe) ([]byte, error) {
 				return nil
 			}, msg.Probe__EncodeOptions()...)
 		if err != nil {
-			return nil, err
+			// CORELIB_PLAN §5.1: a size at or above the declared MIN_OUTPUT_BUFFER MUST work;
+			// one below it MUST be refused where the buffer is handed over -- exit 3. The
+			// corelib decides, not this driver: `drivers/go/meta` restates its constant as
+			// min_output_buffer, and the encode gate holds the two against each other.
+			fmt.Fprintf(os.Stderr, "crucible-go: SOFAB_FLUSH=%d refused at the handover: %v\n",
+				flushSize, err)
+			os.Exit(3)
 		}
 		m.Serialize(e)
 		// Flush drains the tail through the sink; the sticky error surfaces here.

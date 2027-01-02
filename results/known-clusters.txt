@@ -1,6 +1,6 @@
 # Accounted-for cluster camps — the baseline `oracle/cluster.py --baseline` diffs against.
 #
-# roster: c,go,rust-std,rust-nostd,cpp,cpp-fixed,cpp-c-cpp,cpp-c-cpp-dyn,py-cython,py-pure,java,typescript,csharp,zig,dart,kotlin-jvm,kotlin-native
+# roster: c,go,rust-std,rust-nostd,cpp,cpp-fixed,cpp-c-cpp,cpp-c-cpp-dyn,py-cython,py-pure,java,typescript,csharp,zig,dart,kotlin-jvm,kotlin-native,kotlin-js,rust-nostd-h09,rust-nostd-dyn
 #
 # ^ The drivers these signatures were recorded against. INFORMATIONAL: cluster.py matches
 # each row on the drivers that row actually names, so adding a driver does not invalidate
@@ -99,7 +99,7 @@
 # C driver ever gains a length for string elements; a change in WHICH driver projects must
 # read as NEW.
 
-accept@nul-projection:c | accept:cpp,cpp-c-cpp,cpp-c-cpp-dyn,cpp-fixed,csharp,dart,go,java,kotlin-jvm,kotlin-native,py-cython,py-pure,rust-nostd,rust-std,typescript,zig  # F-0018 — embedded NUL in a string_array element; the C projection to first-NUL (allowed, policy c-embedded-nul-string-projection)
+accept@nul-projection:c | accept:cpp,cpp-c-cpp,cpp-c-cpp-dyn,cpp-fixed,csharp,dart,go,java,kotlin-js,kotlin-jvm,kotlin-native,py-cython,py-pure,rust-nostd,rust-nostd-dyn,rust-nostd-h09,rust-std,typescript,zig  # F-0018 — embedded NUL in a string_array element; the C projection to first-NUL (allowed, policy c-embedded-nul-string-projection)
 
 # --- deleted 2026-10-13, the axis is gone ---------------------------------------------
 # The benign `I` payload rows (java and the Kotlin legs printed `I <partial-hex>` where

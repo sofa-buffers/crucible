@@ -62,7 +62,7 @@ fi
 echo "==> [java-fuzz] building the probe classes${FUZZ_SCHEMA:+ from $(basename "$FUZZ_SCHEMA")} + the fuzz target" >&2
 sh "$JDIR/build.sh" >/dev/null
 # another schema's classes are in drivers/java/build now: SKIP_BUILD must not reuse them
-[ -n "${FUZZ_SCHEMA:-}" ] && rm -f "$ROOT"/drivers/.roster-build-*
+[ -n "${FUZZ_SCHEMA:-}" ] && rm -f "$ROOT"/drivers/.roster-build
 FCLASSES="$JDIR/build/fuzz-classes"
 rm -rf "$FCLASSES"; mkdir -p "$FCLASSES"
 javac -cp "$JDIR/build/classes:$JAR" -d "$FCLASSES" "$JDIR/FuzzProbe.java" >&2

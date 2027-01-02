@@ -14,10 +14,8 @@
 # an upstream regression is exactly the signal we want. On a PR from a family branch
 # (`GITHUB_HEAD_REF`, e.g. poc/omit-all-default-sequences) bootstrap tracks the
 # same-named branch of each corelib and the generator instead — a family-wide change
-# is only meaningful compared against itself. Open findings
-# (F-0004, F-0012) diverge by design and are kept OUT of these green corpora — they
-# live in findings/ until fixed, as do the reproducers that trip the open
-# INVALID-vs-INCOMPLETE precedence hole (documentation#15). See
+# is only meaningful compared against itself. The reproducer of an open finding diverges by
+# design and stays out of these corpora, in findings/, until it is fixed. See
 # corpus/regression/README.md for what is admitted and why.
 name: replay
 
@@ -102,6 +100,9 @@ jobs:
           # artifacts, so create a PAT secret SOFABGEN_TOKEN. Without it, bootstrap falls
           # back — loudly — to the latest tagged release (the run still bootstraps).
           SOFABGEN_TOKEN: ${{ secrets.SOFABGEN_TOKEN }}
+          # With a token, a CI build that cannot be fetched is an error (an expired token would
+          # otherwise test the last release). A fork has no secrets and falls back.
+          SOFABGEN_CI_REQUIRED: ${{ secrets.SOFABGEN_TOKEN != '' && '1' || '0' }}
         run: ./scripts/bootstrap.sh   # latest green sofabgen CI build (else release) + corelibs, both @ FAMILY_BRANCH
 
       # The comparator against stub drivers: does each canonical verdict still do what
@@ -213,13 +214,8 @@ jobs:
 
       # The two STREAMING axes (crucible#132). Both are intra-driver invariants — a
       # driver against itself — so unlike every gate above they need no second
-      # implementation and drivers opt in one at a time via SOFAB_SPLIT_DRIVERS /
-      # SOFAB_ENCODE_DRIVERS. Both are wired here BEFORE any driver implements them,
-      # deliberately: they skip loudly (exit 0 with a message) while the roster is
-      # empty, so landing the first driver turns the gate on with no CI edit, and the
-      # gate can never pass vacuously in the meantime. A driver that ignored the
-      # variables would emit byte-identical output, which is indistinguishable from
-      # passing — which is exactly why the opt-in roster exists rather than inference.
+      # implementation. Who takes part follows from drivers/*/meta (scripts/roster.sh caps);
+      # a run in which nobody does fails.
       - name: Chunk invariance (streaming decode, opt-in roster)
         run: ./scripts/run-chunked.sh
 
