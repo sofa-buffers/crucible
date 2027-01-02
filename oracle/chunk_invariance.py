@@ -158,10 +158,10 @@ def check(name, files, inputs, modes, timeout):
     label = "whole"
     failed = {}    # input index -> the env of the first chunking that changed it
     try:
-        whole, _, _ = feed(path, inputs, timeout)
-        if len(whole) != len(inputs):
-            out.append(f"  [{name}] emitted {len(whole)} lines for {len(inputs)} inputs — "
-                       "not contract-conformant, skipping")
+        whole, rc, err = feed(path, inputs, timeout)
+        if len(whole) != len(inputs) or rc:
+            out.append(f"  [{name}] emitted {len(whole)} lines for {len(inputs)} inputs, "
+                       f"exit {rc} — not contract-conformant, skipping: {err[-300:]}")
             return 1, out
 
         for label, env, applies in configs(maxlen, modes):
@@ -179,9 +179,9 @@ def check(name, files, inputs, modes, timeout):
                 out.append(f"  [{name}] {label}: not applicable — {err}")
                 na += 1
                 continue
-            if len(split) != len(inputs):
+            if len(split) != len(inputs) or rc:
                 out.append(f"  [{name}] {label}: {len(split)} lines, expected "
-                           f"{len(inputs)}")
+                           f"{len(inputs)}, exit {rc}: {err[-300:]}")
                 bad += 1
                 continue
             # The announcement is the only evidence the driver actually re-fed in
@@ -222,6 +222,9 @@ def check(name, files, inputs, modes, timeout):
         return bad + 1, out
     for i in sorted(failed, key=lambda i: len(inputs[i]))[:LOCATE_INPUTS]:
         out.append(f"  [{name}] {files[i]}: {locate(path, inputs[i], failed[i], whole[i])}")
+    if tried and na == tried:
+        out.append(f"  [{name}] refused every chunking, so nothing was tested")
+        bad += 1
     status = "OK" if not bad else "FAIL"
     na_note = f", {na} n/a" if na else ""
     out.append(f"[{name}] {len(inputs)} input(s) x {tried} chunking(s){na_note} — "

@@ -79,13 +79,18 @@ def run_axis(name, emitter="emit", conform=True):
 
     # verdict per driver per input
     outs = {}
+    divergences_at_exit = []
     for dn, path in DRIVERS:
         lines, fail_idx, _, kind = run_driver(path, corpus, timeout=60.0)
         if fail_idx is not None:
             print(f"  [{name}] driver {dn} {kind} on {corpus[fail_idx][0]}")
+        elif kind == "exit":
+            divergences_at_exit.append(dn)
         outs[dn] = lines
 
     divergences, conformance = [], []
+    for dn in divergences_at_exit:
+        divergences.append((f"(exit status of {dn})", {dn: "answered every vector, then exited non-zero"}))
     for i, (fn, _) in enumerate(corpus):
         vals = {dn: (outs[dn][i] or "") for dn, _ in DRIVERS}
         verds = {dn: parse(v)[0] for dn, v in vals.items()}

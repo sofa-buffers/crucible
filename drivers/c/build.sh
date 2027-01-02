@@ -32,9 +32,10 @@ SCHEMA="${SCHEMA:-$ROOT/schema/probe.sofab.yaml}"
 # driver.c includes probe_sofab.h itself, and every generated .c is compiled.
 
 mkdir -p "$OUT"
+# -fno-sanitize-recover: without it UBSan prints a message nobody reads and goes on.
 SAN=""
 if [ "${SANITIZE:-1}" = "1" ]; then
-    SAN="-fsanitize=address,undefined -fno-omit-frame-pointer -g"
+    SAN="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g"
 fi
 
 # Strict UTF-8 (MESSAGE_SPEC §8 / CORELIB_PLAN §6.4): the C corelib defaults the

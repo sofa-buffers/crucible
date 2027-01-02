@@ -24,6 +24,9 @@ from comparator import (run_driver, parse, read_corpus, CRASH, TIMEOUT,
 from projection import NUL_PROJECTION, related
 
 
+EXITED = []    # stderr of each driver that answered everything and then exited non-zero
+
+
 def run_driver_recover(path, corpus, timeout=None):
     """Like run_driver but recover past a crash OR a hang: a driver that dies or
     hangs at input k has its line marked CRASH/TIMEOUT and is re-run on k+1.. so
@@ -32,8 +35,10 @@ def run_driver_recover(path, corpus, timeout=None):
     start = 0
     while start < len(corpus):
         sub = corpus[start:]
-        ls, fail_idx, _, _ = run_driver(path, sub, timeout)
+        ls, fail_idx, stderr_tail, kind = run_driver(path, sub, timeout)
         if fail_idx is None:
+            if kind == "exit":
+                EXITED.append(f"{path}: {stderr_tail[-300:]}")
             lines.extend(ls)
             break
         lines.extend(ls[:fail_idx])
@@ -282,4 +287,7 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    rc = main()
+    for what in EXITED:
+        print(f"\n*** a driver answered every input and then exited non-zero: {what}")
+    sys.exit(rc or (1 if EXITED else 0))

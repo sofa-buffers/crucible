@@ -14,7 +14,9 @@
 # same way — CORELIB_PLAN §6.3's `BufferFull` — so the refusal is real, it comes from the
 # corelib rather than from an injected exception, and the driver has to map it.
 #
-# **It is differential, unlike the other intra-driver axes.** The family is byte-canonical:
+# **It is differential, and each driver is also held to its own plain line**
+# (oracle/encode_fail.py): a record longer than n bytes must be refused, any other must come out
+# unchanged. Without that, a family that ignored the variable would agree and pass. The family is byte-canonical:
 # one value has one encoding and therefore one length. With the same `n`, every
 # implementation must refuse the SAME records and re-encode the rest byte-identically. So
 # this needs no oracle of its own — it is the ordinary comparator, with
@@ -47,7 +49,7 @@ SUPPORTED="${SOFAB_ENCODE_FAIL_DRIVERS:-$("$ROOT/scripts/roster.sh" caps encode_
 if [ -z "$SUPPORTED" ]; then
     echo "==> [encode-fail] no driver declares encode_fail — nothing to check." >&2
     echo "    This gate cannot pass vacuously; see drivers/common/CONTRACT.md." >&2
-    exit 0
+    exit 1
 fi
 
 echo "==> [encode-fail] building drivers" >&2
@@ -63,6 +65,13 @@ IFS='
 set -- $DRIVER_ARGS
 IFS=$_oldifs
 
+# Only the drivers that declare the axis: DRIVER_ARGS is the whole roster, two words per driver.
+for _a in "$@"; do
+    shift
+    case "$_a" in --driver) continue ;; esac
+    case " $SUPPORTED " in *" ${_a%%:*} "*) set -- "$@" --driver "$_a" ;; esac
+done
+
 n_inputs=$(ls "$CORPUS" | grep -vc -e gitkeep -e '\.md$')
 rc=0
 for n in $FAIL_SIZES; do
@@ -73,6 +82,7 @@ for n in $FAIL_SIZES; do
     SOFAB_ENCODE_FAIL="$n" python3 "$ROOT/oracle/comparator.py" \
         --corpus "$CORPUS" --policy "$ROOT/oracle/policy.yaml" \
         --allow-encode-refused "$@" || rc=1
+    python3 "$ROOT/oracle/encode_fail.py" --corpus "$CORPUS" --size "$n" "$@" || rc=1
 done
 
 if [ "$rc" != 0 ]; then

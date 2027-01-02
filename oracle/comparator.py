@@ -153,15 +153,19 @@ def run_driver(cmd, corpus, timeout=None):
     If the driver stops early (fewer lines than inputs), the input at index
     len(lines) is the culprit: a CRASH if the process exited, a TIMEOUT if it was
     killed for hanging. Both mark that slot and leave the rest None (unknown).
+    A driver that answers every input and THEN exits non-zero has failed too: a leak the
+    sanitizer reports at exit, or the driver's own final check. No input can be named, so
+    fail_index is None and kind is 'exit'.
     Returns (lines, fail_index_or_None, stderr_tail, kind) where kind is None,
-    'crash', or 'timeout'."""
+    'crash', 'timeout' or 'exit'."""
     stream = b"".join(struct.pack("<I", len(data)) + data for _, data in corpus)
     n = len(corpus)
     timed_out = False
+    code = 0
     with tempfile.TemporaryFile() as outf, tempfile.TemporaryFile() as errf:
         try:
-            subprocess.run([cmd], input=stream, stdout=outf, stderr=errf,
-                           timeout=timeout)
+            code = subprocess.run([cmd], input=stream, stdout=outf, stderr=errf,
+                                  timeout=timeout).returncode
         except subprocess.TimeoutExpired:
             timed_out = True  # process killed; outf holds whatever it flushed
         outf.seek(0)
@@ -176,7 +180,7 @@ def run_driver(cmd, corpus, timeout=None):
     # All lines present ⇒ success, even if a post-last-input slow exit tripped the
     # timeout (nothing to localize; the comparison has every verdict it needs).
     if len(lines) >= n:
-        return lines[:n], None, stderr_tail, None
+        return lines[:n], None, stderr_tail, "exit" if code else None
 
     fail_idx = len(lines)
     kind = "timeout" if timed_out else "crash"
@@ -268,6 +272,10 @@ def main():
     ap.add_argument("--timeout", type=float, default=None,
                     help="per-driver wall-clock budget in seconds "
                          "(default max(30, 0.25 x corpus size))")
+    ap.add_argument("--expect", action="append", default=[], metavar="PREFIX=VERDICT",
+                    help="every driver must answer VERDICT on each input whose name starts "
+                         "with PREFIX. For a run where agreement is not enough, because all "
+                         "of them ignoring the setting under test would agree as well")
     args = ap.parse_args()
 
     axes = load_policy(args.policy)
@@ -305,6 +313,26 @@ def main():
                       f"(input #{fail_idx} of {len(corpus)})")
             if stderr_tail:
                 print("        " + stderr_tail.replace("\n", "\n        "))
+        elif kind == "exit":
+            hard += 1
+            crashed += 1
+            print(f"[CRASH] driver {name} answered all {len(corpus)} input(s) and then "
+                  "exited non-zero")
+            if stderr_tail:
+                print("        " + stderr_tail.replace("\n", "\n        "))
+
+    for rule in args.expect:
+        prefix, _, want = rule.partition("=")
+        hit = [i for i, (seed, _) in enumerate(corpus) if seed.startswith(prefix)]
+        if not hit:
+            hard += 1
+            print(f"[DIVERGENCE] --expect {rule}: no input is named {prefix}*")
+        for i in hit:
+            wrong = {nm: ln[i] for nm, ln in drivers if parse(ln[i] or "")[0] != want}
+            if wrong:
+                hard += 1
+                print(f"[DIVERGENCE] {corpus[i][0]}  (expected {want})\n        "
+                      + ", ".join(f"{nm}={str(ln)[:20]!r}" for nm, ln in wrong.items()))
 
     # --- the class check: what a driver may name, whatever the others named -------
     #

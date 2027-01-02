@@ -51,7 +51,7 @@ corelib's commit. CI sets it in every driver job.
 | component | what it is |
 |---|---|
 | `oracle/canonical.md`, `oracle/materialized.md` | The two canonical forms. |
-| `oracle/comparator.py` | The N-way diff. Localizes a crashing or hanging driver to one input and reports it as a finding. Besides disagreement it judges each line by itself: a malformed line, a forbidden reject class, a non-canonical NaN and an `E` fail even when every driver agrees. |
+| `oracle/comparator.py` | The N-way diff. Localizes a crashing or hanging driver to one input and reports it as a finding. A non-zero exit after the last line is one too, which is how a sanitizer reports a leak. Besides disagreement it judges each line by itself: a malformed line, a forbidden reject class, a non-canonical NaN and an `E` fail even when every driver agrees. |
 | `oracle/policy.yaml` | What counts as a bug: the axes, all hard, and the allow list of inputs that may differ because of a language's design. An allowance matches the input's bytes, not its path. |
 | `oracle/nan.py`, `oracle/projection.py` | The NaN rule, and the relation between a value and its C string projection. |
 | `oracle/cluster.py` + `results/known-clusters*.txt` | Groups divergences by who stands with whom (`CLUSTER=1`), and with `BASELINE=` fails on a camp that is not explained yet. One baseline per payload: round trip, union schema, materialized. |
@@ -73,7 +73,7 @@ corelib's commit. CI sets it in every driver job.
 | `scripts/run-chunked.sh` | A message fed in pieces gives the same result as in one piece: every single cut (`split`), fixed chunk sizes (`chunk`), and chunks overwritten after use (`scrub`). On a failure it names the cut that causes it. |
 | `scripts/run-encode.sh` | Every encode surface, at every swept flush size, writes the same bytes. Sizes from the port's declared minimum upwards must work, and one byte below it must be refused. |
 | `scripts/run-reuse.sh` | Decoding into a used destination equals decoding into a fresh one. Drivers whose backend promises nothing there must exit 3. |
-| `scripts/run-encode-fail.sh` | A destination that is too small is refused, and the driver reports it as `E`. |
+| `scripts/run-encode-fail.sh` + `oracle/encode_fail.py` | A destination that is too small is refused, and the driver reports it as `E`. Each driver is held to the length of its own message, so ignoring the setting fails. |
 
 ### Fuzzing
 
@@ -210,7 +210,8 @@ The expectation comes from the spec, never from an implementation.
 `scripts/run-limits.sh` exercises the receiver-side decode caps (`max_dyn_array_count`,
 `max_dyn_string_len`, `max_dyn_blob_len`), which bind only fields the schema leaves unbounded.
 It builds the `limits` rows of the roster from `schema/probe-dyn.sofab.yaml` with the same caps
-in every driver, so `A` against `L` is a real divergence. The corpus has one directory per cap,
+in every driver, so `A` against `L` is a real divergence. The names of the vectors state the
+answer (`over_*`, `under_*`, `at_*`), because a family that applied no cap would agree as well. The corpus has one directory per cap,
 plus `default` for a declared array default, which only this schema has.
 
 A driver qualifies when its profile can hold an unbounded field **and** its corelib can report
@@ -253,7 +254,7 @@ that returns it.
 
 ### c
 
-gcc with ASan and UBSan. The fuzz targets are in the same `driver.c` behind
+gcc with ASan and UBSan, both of which end the run (`-fno-sanitize-recover`). The fuzz targets are in the same `driver.c` behind
 `CRUCIBLE_LIBFUZZER` (clang) and use the same corelib configuration. Its output is compared like
 every other driver's.
 
@@ -272,7 +273,7 @@ sources with the same sanitizers.
 ### rust (four rows)
 
 One `driver.rs` for two corelibs; `build.sh` prepends the import each needs. corelib-rs-no-std is
-built against heapless 0.8 and 0.9, because in that profile heapless **is** the bound check, and
+built against heapless 0.8 and 0.9 (`build.sh` checks which version it got), because in that profile heapless **is** the bound check, and
 once with `allow_dynamic`, where the generator emits guards of its own, with an opt-out that
 `check-encode-bounds.py` keeps off.
 
@@ -284,8 +285,7 @@ once with `allow_dynamic`, where the generator emits guards of its own, with an 
 ### python (two rows)
 
 One `driver.py` for both engines of corelib-py, chosen at run time by `SOFAB_PUREPYTHON`.
-`build.sh` installs corelib-py with Cython present, otherwise the accelerated row would silently
-run the pure engine, and reinstalls it whenever the vendored sources are newer.
+`build.sh` installs corelib-py with Cython present, fails when a row did not get its engine, and reinstalls it whenever the vendored sources are newer.
 
 ### java
 
