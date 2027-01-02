@@ -560,13 +560,45 @@ static void decode_and_report(const uint8_t *buf, size_t len, FILE *out)
 #include "sofab_mutator.h"   /* engine/mutator: grammar-aware mutation ops */
 
 #ifndef CRUCIBLE_FUZZ_STREAM
-/* Block-path coverage pacemaker front-end. Exercise the decode core; sanitizers
- * catch memory faults, the differential path catches disagreement. No output. */
+static void round_trip_failed(const char *what, sofab_ret_t r,
+                              const uint8_t *first, size_t nfirst,
+                              const uint8_t *second, size_t nsecond)
+{
+    fprintf(stderr, "crucible-c: ROUND TRIP VIOLATION -- %s (%d)\n", what, (int)r);
+    fputs("crucible-c:   first encode:  ", stderr);
+    for (size_t k = 0; k < nfirst; k++) fprintf(stderr, "%02x", first[k]);
+    fputs("\ncrucible-c:   second encode: ", stderr);
+    for (size_t k = 0; k < nsecond; k++) fprintf(stderr, "%02x", second[k]);
+    fputc('\n', stderr);
+    abort();
+}
+
+/* Block-path coverage pacemaker front-end. Sanitizers catch memory faults and the
+ * differential path catches disagreement. An accepted input is also encoded, decoded
+ * again and encoded again (PLAN 6, round-trip idempotence), so the encoder is steered
+ * too: it must take what the decoder accepted, the decoder must take what it wrote, and
+ * both encodes must be the same bytes. The first encode may differ from the input, which
+ * need not be canonical. */
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
-    message_probe_t m;
+    message_probe_t m, again;
+    uint8_t first[MESSAGE_PROBE__MAX_SIZE], second[MESSAGE_PROBE__MAX_SIZE];
+    size_t nfirst = 0, nsecond = 0;
+    sofab_ret_t r;
+
     message_probe__init(&m);
-    (void)message_probe__decode(&m, size ? data : NULL, size);   /* size 0 included */
+    if (message_probe__decode(&m, size ? data : NULL, size) != SOFAB_RET_OK)   /* size 0 included */
+        return 0;
+    r = message_probe__encode(&m, first, sizeof(first), &nfirst);
+    if (r != SOFAB_RET_OK)
+        round_trip_failed("encode refused a decoded value", r, first, 0, second, 0);
+    message_probe__init(&again);
+    r = message_probe__decode(&again, nfirst ? first : NULL, nfirst);
+    if (r != SOFAB_RET_OK)
+        round_trip_failed("decode refused the encoder's own bytes", r, first, nfirst, second, 0);
+    r = message_probe__encode(&again, second, sizeof(second), &nsecond);
+    if (r != SOFAB_RET_OK || nfirst != nsecond || memcmp(first, second, nfirst) != 0)
+        round_trip_failed("the second encode differs", r, first, nfirst, second, nsecond);
     return 0;
 }
 #else

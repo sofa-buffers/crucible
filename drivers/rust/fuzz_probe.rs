@@ -4,7 +4,8 @@
 //
 // One input exercises both decode paths and both encode paths, and they have to agree:
 //   * the whole-buffer `try_decode` against the incremental `Decoder`, fed in small chunks;
-//   * `encode()` against `serialize()` through a small buffer with a flush sink.
+//   * `encode()` against `serialize()` through a small buffer with a flush sink;
+//   * `encode()` against itself after another decode: the value must survive the round trip.
 // The chunk size comes from the length, so an input stays a plain message and can go into
 // the shared corpus unchanged.
 //
@@ -60,6 +61,14 @@ fuzz_target!(|data: &[u8]| {
             assert!(wire == other, "chunks of {n}: a different value\n whole:  {wire:02x?}\n chunks: {other:02x?}");
             let s = streamed(&a, n);
             assert!(wire == s, "a {n}-byte output buffer: different bytes\n encode: {wire:02x?}\n stream: {s:02x?}");
+            let again: Vec<u8> = whole(&wire)
+                .unwrap_or_else(|e| panic!("decode refused the encoder's own bytes: {e:?}\n {wire:02x?}"))
+                .encode()
+                .expect("encode() after the round trip")
+                .iter()
+                .copied()
+                .collect();
+            assert!(wire == again, "round trip: different bytes\n first:  {wire:02x?}\n second: {again:02x?}");
         }
         (Err(a), Err(b)) => {
             let (a, b) = (format!("{a:?}"), format!("{b:?}"));
