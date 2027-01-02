@@ -234,7 +234,7 @@ The isolate proves only the *verdict*. Both A and B also require an accepting de
 **re-encode the marker as `0x07`**, and this isolate cannot show that: the end marker closes a
 *skipped* unknown subtree, so the whole message re-encodes to the empty byte string and the
 discarded id is unobservable. A vector placing an in-range non-zero id (e.g. 3) on an end marker
-closing a **declared** sequence is needed. `docs/TODO.md` carries it.
+closing a **declared** sequence is needed; `sweep_tolerance` has it now.
 
 ## Reachability
 
@@ -252,7 +252,7 @@ header*) is empty. Same shape as the gaps behind F-0044, F-0048 and F-0053.
 The episode added a second, larger gap: Crucible has **no tolerance axis** (§7.2 class 5b). A
 decoder that is *uniformly* too strict produces no divergence, so the differential oracle cannot
 see it. Sweep vectors carry an absolute expectation (`add(..., "accept")`), so the class is
-testable; it is simply not swept. Both are in `docs/TODO.md`.
+testable; `sweep_tolerance` sweeps it now.
 
 ## History
 

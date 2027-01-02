@@ -121,5 +121,4 @@ This was found while chasing `7f7060b8` (22 inputs, 1247 B) and `8e989f1f` (1 in
 where `rust-no-std` alone **rejects**. Both are large, deeply nested and repetitive, so the same
 overflow is the likely mechanism — a desynchronised `cur` can land on a scope whose next field
 trips `inv`, which would present as `R invalid_msg`. **That link is not proven**: what is proven
-here is the silent-loss form. The two camps stay open in `docs/TODO.md` until one of them is
-minimized to a vector that demonstrates the reject path directly.
+here is the silent-loss form.

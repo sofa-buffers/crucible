@@ -151,8 +151,8 @@ interop failure rather than a quiet one.
 ## Coverage gap this exposes
 
 No sweep axis covers *unknown **sequence** id carrying children*. `sweep_framing.py` uses
-unknown ids (50/51) only for scalar / fixlen / array wire types. Worth an axis once fixed —
-see `docs/TODO.md`.
+unknown ids (50/51) only for scalar / fixlen / array wire types. That axis is
+`sweep_unknown_seq` now.
 
 ## Repro
 

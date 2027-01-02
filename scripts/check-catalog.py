@@ -18,6 +18,8 @@ What is left to assert, and why each still needs asserting:
     the one fact with no other home: promotion into a gate corpus happens weeks after the
     find and produces no visible change (a converged vector in a green gate leaves it
     green), so it was skipped 13 times before this check existed.
+  * **every relative link in a tracked Markdown file has a target.** A deleted or moved file
+    leaves its links behind without a word.
 
 Run: `python3 scripts/check-catalog.py`   (exit 1 on any failure)
 """
@@ -128,6 +130,22 @@ def check_guard(fid, folder, text, errors):
                 "(engine/structured/<name>.py), an oracle, nor a gate (scripts/<name>.sh)")
 
 
+def check_links(errors):
+    files = subprocess.run(["git", "-C", ROOT, "ls-files", "*.md"],
+                           capture_output=True, text=True, check=True).stdout.splitlines()
+    for f in files:
+        path = os.path.join(ROOT, f)
+        if not os.path.exists(path):
+            continue                       # deleted, not committed yet
+        text = open(path, encoding="utf-8").read()
+        text = re.sub(r"```.*?```|`[^`\n]*`(?!\])", "", text, flags=re.S)   # code is not a link
+        for target in re.findall(r"\]\(([^)\s]+)\)", text):
+            if re.match(r"[a-z]+:|#", target):
+                continue
+            if not os.path.exists(os.path.join(os.path.dirname(path), target.split("#")[0])):
+                errors.append(f"{f}: link to {target}, which does not exist")
+
+
 def main():
     errors = []
 
@@ -160,6 +178,8 @@ def main():
         if state in (RESOLVED, BYDESIGN):
             check_guard(fid, folder, text, errors)
 
+    check_links(errors)
+
     if errors:
         print(f"catalog check: {len(errors)} failure(s)\n", file=sys.stderr)
         for e in errors:
@@ -168,7 +188,7 @@ def main():
               file=sys.stderr)
         return 1
     print(f"catalog check: OK — {n} write-up(s), index current, every closed finding "
-          "declares its guard")
+          "declares its guard, no dead relative link")
     return 0
 
 

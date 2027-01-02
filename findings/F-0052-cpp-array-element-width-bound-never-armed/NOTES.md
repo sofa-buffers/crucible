@@ -108,8 +108,8 @@ scalar-only blind spot that F-0049 had for fp32 raw bits, found the same week. `
 sweeps §7.1 bounds but the *width* bound arrived later (documentation#32) and was never added to
 it.
 
-`docs/TODO.md` carries the follow-up: extend the over-width vectors to the array-element
-position, ideally as a `sweep_overbound` axis case rather than a one-off vector.
+The follow-up, over-width vectors at the array-element position, is part of `sweep_overbound`
+now.
 
 ---
 

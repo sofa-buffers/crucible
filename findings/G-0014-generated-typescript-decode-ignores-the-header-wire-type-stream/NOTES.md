@@ -7,7 +7,7 @@ PR [#161](https://github.com/sofa-buffers/generator/pull/161) ("frame each decod
 header wire type"). **Re-verified 2026-07-18:** isolate `05 00 01` → **all 12 `R invalid_msg`**
 (ts was `I`); `F0017_ts_wiretype_iso.bin` promoted into the regression gate. Found 2026-07-17
 by the 3 h differential fuzz on sofabgen 0.17.7 (cluster 2; minimized 127 B → 24 B → a 3 B
-isolate). Finding [`F-0017`](../findings/F-0017-ts-decode-ignores-header-wire-type/NOTES.md).
+isolate). Finding [`F-0017`](../F-0017-ts-decode-ignores-header-wire-type/NOTES.md).
 
 The **TypeScript backend**'s generated pull-decoder dispatches on the field **id alone**
 and calls the schema-typed reader **without checking the header's wire type** (`c.wire`).

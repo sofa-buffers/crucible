@@ -3,7 +3,7 @@
 **Status:** ⚪ **WITHDRAWN 2026-07-18 — not a codegen defect.** Reclassified as a **by-design
 
 allowed divergence**, not a bug (`oracle/policy.yaml`; finding
-[`F-0018`](../findings/F-0018-c-embedded-nul-string-truncation/NOTES.md)).
+[`F-0018`](../F-0018-c-embedded-nul-string-truncation/NOTES.md)).
 
 Original hypothesis: the C backend emits `SOFAB_OBJECT_FIELDTYPE_STRING` (NUL-terminated), so
 an embedded U+0000 in a `string` is lost on re-encode (`A\0B` → `A`) — the string analogue of

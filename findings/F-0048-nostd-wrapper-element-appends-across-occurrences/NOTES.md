@@ -7,7 +7,7 @@
 **Found 2026-08-02** by triaging **cluster 4** of the 2026-08-02 re-cluster (= cluster 5 of
 the 2026-08-01 snapshot), the last untriaged cluster of that round: **305 bytes → 11 bytes**.
 
-The cluster was carried in `docs/TODO.md` as an open question — *legal constrained-profile
+The cluster was carried as an open question — *legal constrained-profile
 bound (CORELIB_PLAN §6), or a finding?* It is **a finding**, and the `buffer_full` verdict
 that made it look like a capacity bound is a **misfire**: no capacity is ever exhausted.
 
@@ -128,7 +128,7 @@ No existing vector writes the same wrapper-array element id twice. **F-0019** es
 duplicate-id axis and MESSAGE_SPEC §7.4, but its vectors repeat a *sequence* id
 (`nested`, `arrays`) and an array **wrapper** id — never an **element** id *inside* a wrapper.
 That is the untested cell, and it is the second time a §7.4 blind spot has produced a finding
-here. `docs/TODO.md` carries a sweep-axis item to close it.
+here. `sweep_repeated_elem` covers it now.
 
 ## Resolution
 

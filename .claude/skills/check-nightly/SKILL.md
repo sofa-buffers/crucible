@@ -11,7 +11,7 @@ the finding** — CI only says *"this camp is not in the baseline"*. Turning tha
 finding (or into "already explained") is this procedure.
 
 What each file/gate *is* stays in its owner (`docs/CI.md`, `docs/ARCHITECTURE.md`,
-`results/CLUSTERS.md`, `results/known-clusters.txt`); this skill is only the **procedure**.
+`results/known-clusters.txt`); this skill is only the **procedure**.
 Do not restate counts or purposes from those files here — they drift.
 
 ## 0. Orient (cheap, no build)
@@ -22,7 +22,7 @@ gh run view <run-id>                       # step status + annotations (the red 
 ```
 
 Then check whether this run was already triaged — the last analysed run id is stamped in
-the `results/known-clusters.txt` header and in `results/CLUSTERS.md` snapshots:
+the `results/known-clusters.txt` header and in `docs/STATUS-LOG.md`:
 
 ```sh
 grep -rn "<run-id>" results/ docs/ ; git log --oneline -5
@@ -46,8 +46,9 @@ become the local corpus:
 
 **Two artifacts since 2026-10-13**, because the nightly is two jobs: `nightly-<run-id>` is
 the corpus + crashes, written by `fuzz`; `nightly-clusters-<run-id>` is the cluster report,
-written by `cluster`. **The second one missing means the oracle did not run** — that is the
-signal it was split to give, so check for it before concluding the night was quiet.
+written by `cluster`: what the two cluster steps printed, `probe.txt` and `union.txt`. **The
+second one missing, or a file in it empty, means the oracle did not run** — check that before
+concluding the night was quiet.
 
 ```sh
 DL=<scratchpad>/nightly-<run-id>
@@ -112,10 +113,16 @@ limit/sweep suites left in `drivers/*/build/`.
 
 **`TIMEOUT=30`, matching the nightly — not a tighter one.** A tight budget manufactures
 `TIMEOUT` camps out of scheduling stalls, on different inputs every run, and they read
-exactly like a new camp until you chase one down. `results/CLUSTERS.md` owns that measurement
-and the reason the nightly settled on 30. If a `TIMEOUT` camp does show up, replay the accused
+exactly like a new camp until you chase one down. Measured on 2026-08-16 over
+17870 inputs: at `TIMEOUT=5` one to three such camps per run, three runs accusing three disjoint
+sets of inputs; at 30, none. If a `TIMEOUT` camp does show up, replay the accused
 input on its own before believing it — this bit a session on 2026-08-18, and the input decoded
 in a millisecond.
+
+**To minimize the local corpus, keep every hard-diverging input** (a verdict split, or an agreed
+accept with different bytes) besides what `libFuzzer -merge=1` keeps. The merge alone minimizes by
+C coverage, and two inputs equal in C can diverge everywhere else: on 2026-08-02 it dropped 9 of 15
+root causes without a word.
 
 ## 5. Triage the NEW camps — in this order
 
@@ -199,8 +206,8 @@ A sanitizer hit is a second net, not the oracle — but it is never noise.
   filed against the owning repo.
 - Camp explained (finding, legal divergence, benign soft axis) → add its signature to
   `results/known-clusters.txt`, with the reason.
-- A snapshot worth keeping → `results/CLUSTERS.md`; the session narrative and any decision →
-  `docs/STATUS-LOG.md` (dated); anything left open → a GitHub issue, with what was *eliminated*.
+- The session narrative, a snapshot worth keeping and any decision → `docs/STATUS-LOG.md`
+  (dated); anything left open → a GitHub issue, with what was *eliminated*.
 - Never restate a fact across two of those files.
 
 Report back: run id + date, fuzz yield, corpus before → after, camps total / accounted /

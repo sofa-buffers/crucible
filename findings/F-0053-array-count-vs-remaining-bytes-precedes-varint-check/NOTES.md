@@ -100,4 +100,4 @@ validity rule (§4.1's 64-bit varint ceiling).
 at array wire types — but no vector combines them: an overlong element *inside* a skipped array
 whose count outruns the input. The axes are each correct and the product cell is empty, the same
 shape as F-0044 (unknown id × sequence-with-children) and F-0048 (repeated id × wrapper element).
-`docs/TODO.md` carries the follow-up.
+`sweep_framing` sweeps that cell since 2027-01-02 (`skiparr_*`, crucible#207).

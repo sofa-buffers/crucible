@@ -217,9 +217,8 @@ jobs:
 
       # The corpus is what the next night compounds on and what `cluster` below consumes, so
       # it is uploaded here, before any oracle runs — a cancellation in `cluster` must not cost
-      # the night's fuzzing. results/CLUSTERS.md is deliberately NOT in this artifact: this job
-      # never writes one, and shipping the checked-out copy made the artifact look like it
-      # carried a report when the cluster step had died (2026-10-12).
+      # the night's fuzzing. The cluster report is an artifact of its own, from the job that
+      # writes it.
       - name: Upload corpus + crashes
         if: always()
         uses: actions/upload-artifact@v7
@@ -305,9 +304,11 @@ jobs:
       - name: Cluster new divergences (non-blocking; red on an unexplained camp)
         id: cluster
         continue-on-error: true
+        shell: bash   # with pipefail, so `tee` does not hide a new camp
         run: |
+          mkdir -p cluster-report
           CLUSTER=1 TIMEOUT=30 CORPUS=corpus/interesting BASELINE=results/known-clusters.txt \
-            ./scripts/run.sh
+            ./scripts/run.sh | tee cluster-report/probe.txt
 
       # The union corpus is clustered against ITS roster build (the deep schema) and its own
       # baseline. Run after the probe cluster step: it rebuilds every driver against the
@@ -315,10 +316,12 @@ jobs:
       - name: Cluster union divergences (non-blocking; red on an unexplained camp)
         id: cluster_union
         continue-on-error: true
+        shell: bash
         run: |
+          mkdir -p cluster-report
           SCHEMA=schema/probe-union-deep.sofab.yaml CLUSTER=1 TIMEOUT=30 \
           CORPUS=corpus/interesting-union BASELINE=results/known-clusters-union.txt \
-            ./scripts/run.sh
+            ./scripts/run.sh | tee cluster-report/union.txt
 
       # The cluster report, under its own name: `nightly-<id>` is the corpus, written by the
       # job before this one. Two artifacts rather than one because they are produced by two
@@ -329,7 +332,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: nightly-clusters-${{ github.run_id }}
-          path: results/CLUSTERS.md
+          path: cluster-report/
           if-no-files-found: ignore
           retention-days: 14
 

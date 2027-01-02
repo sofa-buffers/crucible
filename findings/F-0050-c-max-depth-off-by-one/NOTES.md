@@ -4,8 +4,7 @@
 **Guard:** corpus/regression — replayed by the resolved-findings gate on every push; a divergence there means this bug came back.
 
 **Found 2026-08-02** by the **Go steering engine** on its first run — one of two divergence
-classes the C pacemaker never produced across ~370 M execs over the same schema (see
-`results/CLUSTERS.md`, the Go-steered snapshot).
+classes the C pacemaker never produced across ~370 M execs over the same schema.
 
 ## The rule
 
