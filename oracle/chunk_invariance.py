@@ -44,6 +44,8 @@ import os
 import struct
 import subprocess
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import roster
 
@@ -59,23 +61,30 @@ DRIVERS = roster.drivers(roster.gate_tag())
 CHUNK_SIZES = (1, 2, 3, 5, 8, 16)
 
 
-# One driver run gets the whole corpus, so the cap scales with corpus size, not with
-# one input. 120s is ample for the hand-written corpora this gate was written against;
-# over a fuzzed `corpus/interesting` it is not — at SOFAB_CHUNK=1 a 12.5 MB corpus is
-# 12.5M single-byte feeds, and a sanitized C++ driver needs ~200s for it while the same
-# corpus takes 0.8s whole. That is arithmetic, not a hang (measured 2026-08-18), but the
-# fixed cap reported it as one. Overridable so the pass can be run over a big corpus.
-FEED_TIMEOUT = int(os.environ.get("CHUNK_FEED_TIMEOUT", "120"))
+# One driver run gets the whole corpus, so the cap has to grow with it: at SOFAB_CHUNK=1 a
+# 40 MB fuzzed corpus is 40M single-byte feeds, which is arithmetic, not a hang
+# (crucible#201). TIMEOUT_PER_MB is over twice the slowest driver's measured cost
+# (docs/STATUS-LOG.md, 2027-01-02). CHUNK_FEED_TIMEOUT overrides the result.
+TIMEOUT_BASE = 120
+TIMEOUT_PER_MB = 40
 
 
-def feed(path, inputs, env=None):
+def feed_timeout(nbytes):
+    """Seconds one driver run may take over a corpus of `nbytes`."""
+    override = os.environ.get("CHUNK_FEED_TIMEOUT")
+    if override:
+        return int(override)
+    return int(TIMEOUT_BASE + TIMEOUT_PER_MB * nbytes / 1e6)
+
+
+def feed(path, inputs, timeout, env=None):
     """Run a driver over `inputs`; returns (lines, returncode, stderr)."""
     blob = b"".join(struct.pack("<I", len(d)) + d for d in inputs)
     e = dict(os.environ)
     if env:
         e.update(env)
     p = subprocess.run([path], input=blob, capture_output=True, env=e,
-                       timeout=FEED_TIMEOUT)
+                       timeout=timeout)
     return (p.stdout.decode(errors="replace").splitlines(), p.returncode,
             p.stderr.decode(errors="replace").strip())
 
@@ -103,44 +112,26 @@ def configs(maxlen, modes):
                (lambda n: n > 0))
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--corpus", required=True)
-    ap.add_argument("--drivers", required=True,
-                    help="comma/space-separated driver names that honour the variables")
-    ap.add_argument("--modes", default="split,chunk,scrub",
-                    help="which cuts to try: split, chunk, scrub (default: all)")
-    args = ap.parse_args()
-
-    names = [n for n in args.drivers.replace(",", " ").split() if n]
-    unknown = [n for n in names if n not in DRIVERS]
-    if unknown:
-        print(f"unknown driver(s): {', '.join(unknown)}", file=sys.stderr)
-        return 2
-    modes = {m for m in args.modes.replace(",", " ").split() if m}
-
-    files = sorted(f for f in os.listdir(args.corpus)
-                   if not f.endswith(".md") and f != ".gitkeep")
-    inputs = [open(os.path.join(args.corpus, f), "rb").read() for f in files]
-    if not inputs:
-        print("empty corpus", file=sys.stderr)
-        return 2
+def check(name, files, inputs, modes, timeout):
+    """Every chunking of one driver. Returns (failures, report lines)."""
+    path = DRIVERS[name]
     maxlen = max(len(d) for d in inputs)
-
-    failures = 0
-    for name in names:
-        path = DRIVERS[name]
-        whole, _, _ = feed(path, inputs)
+    out = []
+    bad = tried = na = 0
+    slowest = 0.0  # printed, so the cap can be checked against what it has to cover
+    label = "whole"
+    try:
+        whole, _, _ = feed(path, inputs, timeout)
         if len(whole) != len(inputs):
-            print(f"  [{name}] emitted {len(whole)} lines for {len(inputs)} inputs — "
-                  "not contract-conformant, skipping", file=sys.stderr)
-            failures += 1
-            continue
+            out.append(f"  [{name}] emitted {len(whole)} lines for {len(inputs)} inputs — "
+                       "not contract-conformant, skipping")
+            return 1, out
 
-        bad = tried = na = 0
         for label, env, applies in configs(maxlen, modes):
             tried += 1
-            split, rc, err = feed(path, inputs, env)
+            start = time.monotonic()
+            split, rc, err = feed(path, inputs, timeout, env)
+            slowest = max(slowest, time.monotonic() - start)
             # Exit 3 = "not applicable at this setting" (CONTRACT.md), the same code
             # the encode axis uses for an unusable SOFAB_FLUSH. corelib-zig documents
             # that a string or blob arriving whole in one chunk is BORROWED from it
@@ -148,12 +139,12 @@ def main():
             # that backend's contract instead of testing it. Reported, never counted
             # as a pass.
             if rc == 3:
-                print(f"  [{name}] {label}: not applicable — {err}", file=sys.stderr)
+                out.append(f"  [{name}] {label}: not applicable — {err}")
                 na += 1
                 continue
             if len(split) != len(inputs):
-                print(f"  [{name}] {label}: {len(split)} lines, expected "
-                      f"{len(inputs)}", file=sys.stderr)
+                out.append(f"  [{name}] {label}: {len(split)} lines, expected "
+                           f"{len(inputs)}")
                 bad += 1
                 continue
             # The announcement is the only evidence the driver actually re-fed in
@@ -169,23 +160,67 @@ def main():
             absent = [f"{announced[k]}={v}" for k, v in env.items()
                       if f"{announced[k]}={v}" not in err]
             if absent:
-                print(f"  [{name}] {label}: stderr does not announce "
-                      f"{', '.join(absent)} — CONTRACT.md requires the driver to say "
-                      "which configuration it ran, because identical stdout cannot "
-                      f"distinguish re-feeding from ignoring. stderr was: {err!r}",
-                      file=sys.stderr)
+                out.append(f"  [{name}] {label}: stderr does not announce "
+                           f"{', '.join(absent)} — CONTRACT.md requires the driver to say "
+                           "which configuration it ran, because identical stdout cannot "
+                           f"distinguish re-feeding from ignoring. stderr was: {err!r}")
                 bad += 1
                 continue
             for i, (a, b) in enumerate(zip(whole, split)):
                 if a != b and applies(len(inputs[i])):
-                    print(f"  [{name}] {files[i]} under {label}: whole={a!r} "
-                          f"chunked={b!r}", file=sys.stderr)
+                    out.append(f"  [{name}] {files[i]} under {label}: whole={a!r} "
+                               f"chunked={b!r}")
                     bad += 1
-        status = "OK" if not bad else "FAIL"
-        na_note = f", {na} n/a" if na else ""
-        print(f"[{name}] {len(inputs)} input(s) x {tried} chunking(s){na_note} — "
-              f"{bad} mismatch(es)  [{status}]")
-        failures += bad
+    except subprocess.TimeoutExpired:
+        # Reported as this driver's failure, and the other drivers still run: an abort here
+        # used to leave every later driver neither green nor red (crucible#201). The
+        # driver's remaining chunkings are dropped, because a real hang would cost the
+        # full cap again for each of them.
+        out.append(f"[{name}] {label}: no result within {timeout}s over {len(inputs)} "
+                   f"input(s), {sum(map(len, inputs))} bytes; {bad} mismatch(es) before "
+                   "that, its remaining chunkings were NOT run. A hang, or a cap too "
+                   "small for this corpus: raise CHUNK_FEED_TIMEOUT to tell  [TIMEOUT]")
+        return bad + 1, out
+    status = "OK" if not bad else "FAIL"
+    na_note = f", {na} n/a" if na else ""
+    out.append(f"[{name}] {len(inputs)} input(s) x {tried} chunking(s){na_note} — "
+               f"{bad} mismatch(es), slowest run {slowest:.0f}s of {timeout}s  [{status}]")
+    return bad, out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--corpus", required=True)
+    ap.add_argument("--drivers", required=True,
+                    help="comma/space-separated driver names that honour the variables")
+    ap.add_argument("--modes", default="split,chunk,scrub",
+                    help="which cuts to try: split, chunk, scrub (default: all)")
+    ap.add_argument("--jobs", type=int, default=int(os.environ.get("CHUNK_JOBS", "1")),
+                    help="drivers checked at the same time (default: CHUNK_JOBS or 1)")
+    args = ap.parse_args()
+
+    names = [n for n in args.drivers.replace(",", " ").split() if n]
+    unknown = [n for n in names if n not in DRIVERS]
+    if unknown:
+        print(f"unknown driver(s): {', '.join(unknown)}", file=sys.stderr)
+        return 2
+    modes = {m for m in args.modes.replace(",", " ").split() if m}
+
+    files = sorted(f for f in os.listdir(args.corpus)
+                   if not f.endswith(".md") and f != ".gitkeep")
+    inputs = [open(os.path.join(args.corpus, f), "rb").read() for f in files]
+    if not inputs:
+        print("empty corpus", file=sys.stderr)
+        return 2
+    timeout = feed_timeout(sum(map(len, inputs)))
+
+    failures = 0
+    # Each driver is compared with itself only, so they can run side by side. Reports come
+    # out whole and in roster order whatever finishes first.
+    with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
+        for bad, out in pool.map(lambda n: check(n, files, inputs, modes, timeout), names):
+            print("\n".join(out), flush=True)
+            failures += bad
 
     print(f"\nTOTAL: {failures} chunk-invariance mismatch(es)")
     return 1 if failures else 0

@@ -14,6 +14,27 @@ superseded; trust `FINDINGS.md` for the current tally.
 
 ---
 
+## 2027-01-02 — The nightly feeds the fuzzed corpora in pieces
+
+Two steps in the nightly's `cluster` job run `run-chunked.sh --modes chunk,scrub` over the grown
+corpora (crucible#204). Full local run first, four drivers at a time on 6 cores, 20 drivers,
+7 chunkings each, no mismatch:
+
+| corpus | inputs | bytes | wall clock incl. roster build | slowest single run |
+|---|---|---|---|---|
+| `interesting` | 29944 | 42.8 MB | 68 min | `py-cython`, 715 s |
+| `interesting-union` | 17665 | 8.1 MB | 16 min | `py-pure`, 56 s |
+
+The corpus the nightly had on 2027-01-01 was smaller (21012 and 15916 inputs). The steps get 90
+and 30 min and the job 150, up from 120. Not yet measured on a CI runner.
+
+**Decision: the chunk oracle's time cap follows the corpus size** (crucible#201): 120 s plus 40 s
+per MB, where the slowest run above needed 17 s per MB. A driver over the cap is a `[TIMEOUT]`
+failure of its own and the rest of the roster is still checked; before, the exception ended the
+pass and the later drivers were neither green nor red. Its remaining chunkings are dropped,
+because a real hang would cost the full cap for each. `check-oracle-verdicts.py` pins this with a
+stub driver that hangs.
+
 ## 2026-12-31 — Rust steers the fuzzer, and the nightly's time is shared out anew
 
 `scripts/fuzz-rust.sh` runs libFuzzer over the generated Rust code and either corelib

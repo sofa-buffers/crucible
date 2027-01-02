@@ -249,7 +249,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: fuzz
     if: always()
-    timeout-minutes: 120
+    timeout-minutes: 150  # 12 min of clustering plus the two chunk steps' own limits (30 + 90)
     container:
       image: ghcr.io/sofa-buffers/crucible-ci:latest
       credentials:
@@ -329,7 +329,38 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      # Both cluster steps are `continue-on-error`, and a step that stops working otherwise says
+      # The same corpora, fed in pieces (crucible#204): the cluster steps replay every record
+      # whole, so a defect at a chunk boundary is invisible to them. F-0060 was found this way,
+      # on a corpus every other gate called green. No `split` mode: it costs one run per byte
+      # of the longest input (crucible#203).
+      #
+      # After both cluster steps and their upload, so the night's verdict never waits for
+      # these. Each has a `timeout-minutes` of its own: a step that hits it fails and is
+      # reported below, while a job that hits its limit is cancelled and reports nothing.
+      # Union first, because the roster is still built for that schema (SKIP_BUILD).
+      - name: Chunk invariance over the union corpus (non-blocking; red on a mismatch)
+        id: chunked_union
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 30
+        env:
+          SKIP_BUILD: "1"
+          CHUNK_JOBS: "4"
+        run: |
+          SCHEMA=schema/probe-union-deep.sofab.yaml CORPUS=corpus/interesting-union \
+            ./scripts/run-chunked.sh --modes chunk,scrub
+
+      - name: Chunk invariance over the probe corpus (non-blocking; red on a mismatch)
+        id: chunked
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 90
+        env:
+          SKIP_BUILD: "1"
+          CHUNK_JOBS: "4"
+        run: CORPUS=corpus/interesting ./scripts/run-chunked.sh --modes chunk,scrub
+
+      # The cluster and chunk steps are `continue-on-error`, and a step that stops working otherwise says
       # nothing: GitHub reports it as a success in the UI and the jobs API alike (2026-10-05…07,
       # a driver that no longer compiled, went dark for three nights on green runs). Their real
       # outcome is only in `steps.<id>.outcome`, so each carries an `id` (enforced by

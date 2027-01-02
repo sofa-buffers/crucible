@@ -160,22 +160,23 @@ The round-trip oracle is not the whole net:
 ```sh
 CLUSTER=1 BASELINE=results/known-clusters-materialized.txt \
   CORPUS=corpus/interesting ./scripts/materialize.sh                 # value defects the round-trip can't see
-CORPUS=corpus/interesting CHUNK_FEED_TIMEOUT=2400 \
+CORPUS=corpus/interesting CHUNK_JOBS=4 \
   ./scripts/run-chunked.sh --modes chunk,scrub
 CORPUS=corpus/interesting ./scripts/run-encode.sh
 CORPUS=corpus/interesting REUSE_FEED_TIMEOUT=2400 ./scripts/run-reuse.sh
 ```
 
-`REUSE_FEED_TIMEOUT` is the same kind of whole-run cap as `CHUNK_FEED_TIMEOUT` below; the
-reuse oracle's primed stream doubles the record count, so its default does not fit either.
+The nightly's `cluster` job runs the chunked pass itself, over both corpora (steps `chunked` and
+`chunked_union`), so read its log first and repeat it here only to reproduce something.
 
-**Both overrides are load-bearing over a fuzzed corpus, and both defaults are documented as
-insufficient for one.** `materialize.sh` without `CLUSTER=1 BASELINE=` reports already-explained
+`REUSE_FEED_TIMEOUT` caps one driver's run over the whole corpus, and its 120 s default is for
+the hand-written corpora.
+
+**The overrides above are load-bearing over a fuzzed corpus.** `materialize.sh` without `CLUSTER=1 BASELINE=` reports already-explained
 divergences as hard ones — policy exceptions are keyed to an input *file*, so a fuzzed input
-cannot match one (19 of them on 2026-10-13, all F-0018). `CHUNK_FEED_TIMEOUT` caps the feed per
-*whole corpus per driver*, not per input, and its 120 s default is for the hand-written corpora
-(`oracle/chunk_invariance.py` says so); exceeded, the `TimeoutExpired` ends the run and every
-driver after it in roster order goes unchecked while the summary still prints the ones before.
+cannot match one (19 of them on 2026-10-13, all F-0018). The chunked
+pass sizes its own cap from the corpus; a driver over it is listed as `[TIMEOUT]`, and only
+that driver's remaining chunkings are unchecked.
 
 `--modes chunk,scrub` deliberately omits `split`: its per-`k` sweep is O(maxlen) per driver
 and takes ~44 h over a fuzzed corpus (crucible#203). The chunked pass over the fuzzed

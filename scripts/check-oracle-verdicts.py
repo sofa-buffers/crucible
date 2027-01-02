@@ -16,6 +16,9 @@ that cannot be reached by agreement either: the forbidden `usage` class, and `E`
 It also pins the NaN rule (oracle/nan.py) in both forms, and oracle/projection.py's NUL-projection relation (the cause a cluster camp
 is tagged with for F-0018), which matches only on inputs no corpus is guaranteed to hold.
 
+And it pins what oracle/chunk_invariance.py does with a driver that never finishes: that
+driver is a failure of its own, and the ones after it are still checked (crucible#201).
+
 Exit 0 = every case below reacted as oracle/canonical.md says it must.
 """
 import os
@@ -145,8 +148,51 @@ def projection_cases():
     ]
 
 
+# Honours SOFAB_CHUNK as the contract asks (announces it, same lines), unless told to hang.
+CHUNK_STUB = """#!/usr/bin/env python3
+import os, struct, sys, time
+if "SOFAB_CHUNK" in os.environ:
+    if {hang}:
+        time.sleep(60)
+    sys.stderr.write("chunk=" + os.environ["SOFAB_CHUNK"] + "\\n")
+while True:
+    n = sys.stdin.buffer.read(4)
+    if len(n) < 4:
+        break
+    sys.stdin.buffer.read(struct.unpack("<I", n)[0])
+    print("A 00")
+"""
+
+
+def chunk_timeout_cases():
+    """(description, got, wanted) over a roster whose FIRST driver hangs when chunked."""
+    sys.path.insert(0, os.path.join(ROOT, "oracle"))
+    import chunk_invariance as ci
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, hang in (("hangs", True), ("fine", False)):
+            path = os.path.join(tmp, name)
+            with open(path, "w") as fh:
+                fh.write(CHUNK_STUB.format(hang=hang))
+            os.chmod(path, 0o755)
+            ci.DRIVERS[name] = path
+        res = {n: ci.check(n, ["one.bin"], [b"\x00" * 4], {"chunk"}, 5)
+               for n in ("hangs", "fine")}
+    return [
+        ("a driver over the cap fails as [TIMEOUT]",
+         (res["hangs"][0], "[TIMEOUT]" in res["hangs"][1][-1]), (1, True)),
+        ("the driver after it is still checked",
+         (res["fine"][0], "[OK]" in res["fine"][1][-1]), (0, True)),
+        ("the cap grows with the corpus",
+         ci.feed_timeout(40_000_000) > ci.feed_timeout(500) >= 120, True),
+    ]
+
+
 def main():
     fail = 0
+    for desc, got, want in chunk_timeout_cases():
+        ok = got == want
+        print(f"  {'ok  ' if ok else 'FAIL'} chunk oracle: {desc}")
+        fail += not ok
     for desc, got, want in projection_cases():
         ok = got == want
         print(f"  {'ok  ' if ok else 'FAIL'} projection: {desc}")
@@ -178,8 +224,8 @@ def main():
                 print("       " + p.stdout.strip().replace("\n", "\n       "))
 
     if fail:
-        print(f"\n{fail} case(s) where the comparator does not do what "
-              "oracle/canonical.md says.")
+        print(f"\n{fail} case(s) where an oracle does not do what "
+              "its specification says.")
         return 1
     print("\nevery canonical verdict reacts as specified.")
     return 0
