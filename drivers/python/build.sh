@@ -68,7 +68,7 @@ fi
 # Sanity: confirm the requested mode actually resolves as expected.
 GOT=$(SOFAB_PUREPYTHON=$PURE "$VENV/bin/python" -c "import sofab; print(sofab.IMPL)")
 WANT=$( [ "$PURE" = 1 ] && echo python || echo native )
-[ "$GOT" = "$WANT" ] || echo "==> [python:$MODE] WARNING: sofab.IMPL=$GOT (wanted $WANT); native ext may be missing" >&2
+[ "$GOT" = "$WANT" ] || { echo "error: [python:$MODE] sofab.IMPL=$GOT, wanted $WANT — both rows would test one engine" >&2; exit 1; }
 
 WRAP="$HERE/build/py-$MODE"
 cat > "$WRAP" <<EOF

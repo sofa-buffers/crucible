@@ -13,6 +13,28 @@ superseded; trust `FINDINGS.md` for the current tally.
 
 ---
 
+## 2027-01-02 — Gates that could be green without testing anything
+
+A review of the whole suite (three independent readings, a mutation test, and a decoder written
+from the spec alone) found gates that let a failure through. Repaired:
+
+- **Undefined behaviour in C and C++.** UBSan printed a message and went on, and the comparator
+  dropped the exit status. Both C builds and the C fuzz targets use `-fno-sanitize-recover=all`
+  now, and a driver that exits non-zero after its last line fails in every oracle. A sample of 3400
+  inputs in four modes had no such message, so nothing was hidden so far.
+- **Limit mode and the encode-fail gate** asked only whether the drivers agree. A family that
+  ignored the cap, or the short destination, would have passed. Both state the expected answer now.
+- **Two Rust rows were one program.** The generator's default for `heapless` had moved to 0.9, so
+  0.8 was tested nowhere. The row asks for 0.8 and checks what it got.
+- **`py-cython`** only warned when it ran the pure engine. It fails.
+- **The chunk gate** ignored exit statuses and passed a driver that refuses every chunking.
+- **The nightly lost its corpus on a red night.** `actions/cache` saves only when the job succeeds,
+  and the job fails on purpose when an engine finds something (run 52939396691). It saves in a step
+  of its own now.
+
+`check-oracle-verdicts.py` has a case for each of the oracle changes. The gaps in the vectors that
+the same review found are not part of this.
+
 ## 2027-01-02 — The schemas use maxcount and named types; the pin is lifted
 
 Every schema writes an array's capacity as `maxcount` beside `items` (generator#841, decision in

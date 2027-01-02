@@ -289,8 +289,8 @@ def _run_driver(driver_bin, union=False):
     out = subprocess.run([driver_bin], input=stream, capture_output=True, env=env)
     lines = out.stdout.decode("utf-8", "replace").splitlines()
     vecs = union_vectors() if union else vectors()
-    if len(lines) != len(vecs):
-        print(f"FAIL: driver emitted {len(lines)} lines for {len(vecs)} inputs")
+    if len(lines) != len(vecs) or out.returncode:
+        print(f"FAIL: driver emitted {len(lines)} lines for {len(vecs)} inputs, exit {out.returncode}")
         if out.stderr:
             print("  stderr:", out.stderr.decode("utf-8", "replace")[-400:])
         sys.exit(1)

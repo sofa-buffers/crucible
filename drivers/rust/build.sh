@@ -42,7 +42,7 @@ SOFABGEN="$ROOT/tools/sofabgen"
 case "$VARIANT" in
     rs)        CORELIB="$ROOT/vendor/corelib-rs";        CFG="targets: { rust: {} }";
                PREAMBLE='mod message;\nuse message::{Probe, DecodeError};\n' ;;
-    rs-no-std) CORELIB="$ROOT/vendor/corelib-rs-no-std"; CFG="targets: { rust: { corelib: rs-no-std } }";
+    rs-no-std) CORELIB="$ROOT/vendor/corelib-rs-no-std"; CFG='targets: { rust: { corelib: rs-no-std, heapless: "0.8" } }';
                PREAMBLE='use sofabuffers_generated::{Probe, DecodeError};\n' ;;
     # The value must be QUOTED in the config: an unquoted 0.9 is a YAML number and the
     # config schema rejects it (generation fails rather than falling back to 0.8 — which
@@ -127,5 +127,20 @@ export RUSTFLAGS
 
 echo "==> [rust:$VARIANT] cargo build (RUSTFLAGS=$RUSTFLAGS)" >&2
 ( cd "$OUT" && cargo build -q >&2 )
+
+# The two heapless rows are two implementations only as long as they get two versions. The
+# generator's default moved from 0.8 to 0.9 once, and both rows were the same program.
+case "$VARIANT" in
+    rs-no-std)     WANT=0.8 ;;
+    rs-no-std-h09) WANT=0.9 ;;
+    *)             WANT="" ;;
+esac
+if [ -n "$WANT" ]; then
+    GOT=$(sed -n '/^name = "heapless"$/{n;s/^version = "\(.*\)"$/\1/p;}' "$OUT/Cargo.lock")
+    case "$GOT" in
+        "$WANT".*) ;;
+        *) echo "error: [rust:$VARIANT] built against heapless ${GOT:-?}, this row is for $WANT" >&2; exit 1 ;;
+    esac
+fi
 
 echo "$OUT/target/debug/harness"

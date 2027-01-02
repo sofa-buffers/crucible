@@ -95,8 +95,9 @@ fi
 echo "==> [cpp:$VARIANT] generating materialized walker (materialize_gen.inc)" >&2
 python3 "$HERE/materialize_gen.py" "$GEN/materialize_gen.inc" "$SCHEMA" >&2
 
+# -fno-sanitize-recover: as in drivers/c/build.sh, undefined behaviour ends the run.
 SAN=""
-[ "${SANITIZE:-1}" = "1" ] && SAN="-fsanitize=address,undefined -fno-omit-frame-pointer -g"
+[ "${SANITIZE:-1}" = "1" ] && SAN="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g"
 
 # c-cpp compiles the C corelib sources (C99) with the same sanitizers, then links.
 COBJS=""

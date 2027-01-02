@@ -77,7 +77,7 @@ echo "==> [$TAG] building libFuzzer target (clang: fuzzer+ASan+UBSan, strict UTF
 # corelib the differential run does not test.
 # shellcheck disable=SC2086
 "$CC" -DCRUCIBLE_LIBFUZZER $STREAM_DEFINE -DSOFAB_ENABLE_STRICT_UTF8 -std=c11 -O1 -g \
-    -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer \
+    -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer \
     -I"$GEN" -I"$CORELIB/src/include" -I"$ROOT/engine/mutator" \
     "$ROOT/drivers/c/driver.c" "$ROOT/engine/mutator/sofab_mutator.c" "$GEN"/*.c \
     "$CORELIB/src/object.c" "$CORELIB/src/istream.c" "$CORELIB/src/ostream.c" "$CORELIB/src/utf8.c" \

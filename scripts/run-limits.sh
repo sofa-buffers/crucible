@@ -5,8 +5,9 @@
 # max_dyn_string_len / max_dyn_blob_len) that bind only schema-*unbounded* fields.
 # It builds a HEAP-ONLY roster from the unbounded probe (schema/probe-dyn.sofab.yaml)
 # with identical caps baked into every driver, then feeds the corpus/limits vectors
-# and checks the roster agrees on A (under cap) vs L (over cap). Because the caps are
-# identical across the roster, a disagreement is a real verdict finding — see
+# and checks that every driver answers L over the cap and A under it. Agreement alone would
+# also hold if none of them applied a cap. Because the caps are identical across the roster, a
+# disagreement is a real verdict finding — see
 # oracle/canonical.md ("The fourth verdict `L`").
 #
 #   ./scripts/run-limits.sh          # cap = 8, corpus/limits
@@ -59,16 +60,22 @@ TIMEOUT_ARG=""
 fail=0
 run_dim() {
     dim="$1"; shift
-    [ -d "$CORPUS/$dim" ] || { echo "==> [$dim] no vectors at $CORPUS/$dim — skipping" >&2; return; }
+    [ -d "$CORPUS/$dim" ] || { echo "==> [$dim] no vectors at $CORPUS/$dim — nothing tested" >&2; fail=1; return; }
     n=$(find "$CORPUS/$dim" -type f -name '*.bin' | wc -l | tr -d ' ')
     echo "==> limit mode :: $dim dimension ($n vector(s))" >&2
     # shellcheck disable=SC2086
     python3 "$ROOT/oracle/comparator.py" --corpus "$CORPUS/$dim" --policy "$ROOT/oracle/policy.yaml" $TIMEOUT_ARG "$@" || fail=1
 }
 
-run_dim arr $ALL
-run_dim str $ALL
-run_dim blb $ALL
+# The names state the answer: over_* is past the cap, under_* and at_* are not.
+# They hold for the default cap of 8; another LIMITS compares the drivers only.
+expect() { [ "$CAP" = 8 ] || return 0; for _e in "$@"; do printf -- '--expect %s ' "$_e"; done; }
+# shellcheck disable=SC2046
+run_dim arr $(expect over_=L under_=A at_=A) $ALL
+# shellcheck disable=SC2046
+run_dim str $(expect over_=L under_=A) $ALL
+# shellcheck disable=SC2046
+run_dim blb $(expect over_=L under_=A) $ALL
 # Not a cap dimension: probe-dyn is the only schema with a non-empty array `default:`, and
 # this gate is the only one that builds against it. MESSAGE_SPEC §2's empty-frame table
 # says an array wrapper is the one position where a conformant encoder emits an empty

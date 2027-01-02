@@ -20,6 +20,10 @@ And it pins what oracle/chunk_invariance.py does with a driver that never finish
 driver is a failure of its own, and the ones after it are still checked (crucible#201); and
 that a chunk-size failure names the cut that causes it (crucible#203).
 
+And it pins that green means something was tested: a driver that exits non-zero after its last
+line fails everywhere, `--expect` and oracle/encode_fail.py fail when every driver ignores the
+setting under test, and a driver that refuses every chunking does not pass.
+
 Exit 0 = every case below reacted as oracle/canonical.md says it must.
 """
 import os
@@ -201,6 +205,78 @@ def chunk_locate_cases():
     ]
 
 
+# Answers every record with {line}, then exits {code}. SOFAB_ENCODE_FAIL is honoured if {honour}.
+EXIT_STUB = """#!/usr/bin/env python3
+import os, struct, sys
+n = int(os.environ.get("SOFAB_ENCODE_FAIL") or 0)
+chunk = os.environ.get("SOFAB_CHUNK")
+if chunk and {refuse}:
+    sys.exit(3)
+if chunk:
+    sys.stderr.write("chunk=" + chunk + "\\n")
+line = {line!r}
+if {honour} and n and len(line) // 2 - 1 > n:
+    line = "E buffer_full"
+while True:
+    h = sys.stdin.buffer.read(4)
+    if len(h) < 4:
+        break
+    sys.stdin.buffer.read(struct.unpack("<I", h)[0])
+    print(line)
+sys.stdout.flush()
+sys.exit({code})
+"""
+
+
+def vacuity_cases():
+    """(description, got, wanted): a gate that tested nothing, or a driver that failed late."""
+    import chunk_invariance as ci
+    import encode_fail as ef
+    with tempfile.TemporaryDirectory() as tmp:
+        def stub(name, line="A 0102030405", code=0, honour=True, refuse=False):
+            path = os.path.join(tmp, name)
+            with open(path, "w") as fh:
+                fh.write(EXIT_STUB.format(line=line, code=code, honour=honour, refuse=refuse))
+            os.chmod(path, 0o755)
+            return path
+
+        corpus = os.path.join(tmp, "corpus")
+        os.makedirs(corpus)
+        with open(os.path.join(corpus, "over_x.bin"), "wb") as fh:
+            fh.write(b"\x00\x01")
+        ok, late, deaf = stub("ok"), stub("late", code=1), stub("deaf", honour=False)
+        limit, refuses = stub("limit", line="L"), stub("refuses", refuse=True)
+
+        def compare(script, *args):
+            return subprocess.run([sys.executable, os.path.join(ROOT, "oracle", script),
+                                   "--corpus", corpus, *args],
+                                  capture_output=True, text=True, timeout=120).returncode
+
+        two = lambda a, b: ["--driver", "a:" + a, "--driver", "b:" + b]   # noqa: E731
+        ci.DRIVERS.update(late=late, refuses=refuses)
+        records = [("over_x.bin", b"\x00\x01")]
+        return [
+            ("comparator: two agreeing drivers pass", compare("comparator.py", *two(ok, ok)), 0),
+            ("comparator: an exit status after the last line fails", compare("comparator.py", *two(ok, late)), 1),
+            ("cluster: an exit status after the last line fails", compare("cluster.py", *two(ok, late)), 1),
+            ("comparator: --expect passes when all answer L",
+             compare("comparator.py", "--expect", "over_=L", *two(limit, limit)), 0),
+            ("comparator: --expect fails when all ignore the cap",
+             compare("comparator.py", "--expect", "over_=L", *two(ok, ok)), 1),
+            ("comparator: --expect fails when no input has that name",
+             compare("comparator.py", "--expect", "under_=A", *two(ok, ok)), 1),
+            ("encode-fail: a refusal of what does not fit passes", ef.check("ok", ok, records, 3), []),
+            ("encode-fail: a driver that ignores the variable fails",
+             len(ef.check("deaf", deaf, records, 3)), 1),
+            ("encode-fail: nothing longer than the destination is no test",
+             len(ef.check("ok", ok, records, 64)), 1),
+            ("chunk oracle: an exit status after the last line fails",
+             ci.check("late", ["x"], [b"\x00\x01\x02"], {"chunk"}, 30)[0], 1),
+            ("chunk oracle: refusing every chunking fails",
+             ci.check("refuses", ["x"], [b"\x00\x01\x02"], {"chunk"}, 30)[0], 1),
+        ]
+
+
 def chunk_timeout_cases():
     """(description, got, wanted) over a roster whose FIRST driver hangs when chunked."""
     sys.path.insert(0, os.path.join(ROOT, "oracle"))
@@ -233,6 +309,10 @@ def main():
     for desc, got, want in projection_cases():
         ok = got == want
         print(f"  {'ok  ' if ok else 'FAIL'} projection: {desc}")
+        fail += not ok
+    for desc, got, want in vacuity_cases():
+        ok = got == want
+        print(f"  {'ok  ' if ok else 'FAIL'} {desc}" + ("" if ok else f": got {got!r}, wanted {want!r}"))
         fail += not ok
     with tempfile.TemporaryDirectory() as tmp:
         corpus = os.path.join(tmp, "corpus")

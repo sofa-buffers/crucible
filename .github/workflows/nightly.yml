@@ -69,7 +69,7 @@ jobs:
 
       # Restore the accumulated coverage corpus (compounds across nights).
       - name: Restore interesting corpus
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: corpus/interesting
           key: crucible-corpus-${{ github.run_id }}
@@ -79,7 +79,7 @@ jobs:
       # `crucible-corpus-`: the step above restores by that prefix, and a union cache would
       # match it and land union-shaped bytes in the probe corpus.
       - name: Restore interesting corpus (union)
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: |
             corpus/interesting-union
@@ -230,6 +230,25 @@ jobs:
             corpus/interesting-union/
           if-no-files-found: ignore
           retention-days: 14
+
+      # Saved here and not by the post step of actions/cache, which is skipped when the job
+      # fails. The next step fails it on purpose when an engine found something, so exactly the
+      # nights with a finding were lost to the following ones.
+      - name: Save interesting corpus
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: corpus/interesting
+          key: crucible-corpus-${{ github.run_id }}
+
+      - name: Save interesting corpus (union)
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            corpus/interesting-union
+            corpus/stream-union
+          key: crucible-unioncorpus-${{ github.run_id }}
 
       # The non-blocking steps above keep the job going — a Go panic is a finding to upload, not
       # a reason to stop — but a step that stops working then says nothing: the Go engines
