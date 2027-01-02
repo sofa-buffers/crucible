@@ -141,11 +141,18 @@ fi
 
 echo "==> [$TAG] fuzzing ${FUZZ_TIME}s (corpus: $(basename "$CORP"))" >&2
 # First positional dir is the writable corpus; the rest are read-only seed dirs.
+# A finding makes libFuzzer exit non-zero. The pipe would hide that, so the status goes
+# through a file; it is reported at the very end, after the harvest.
+RCFILE=$(mktemp)
 # shellcheck disable=SC2086
-ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=0}" \
-"$BIN" "$CORP" $SEED_ARGS $FINDINGS \
+{ rc=0
+  ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=0}" \
+  "$BIN" "$CORP" $SEED_ARGS $FINDINGS \
     -max_total_time="$FUZZ_TIME" -jobs="$FUZZ_JOBS" -print_final_stats=1 \
-    -artifact_prefix="$ARTIFACT_PREFIX" 2>&1 | grep -iE "^#|cov:|NEW|crash|ERROR|DONE|stat::|SUMMARY|VIOLATION" || true
+    -artifact_prefix="$ARTIFACT_PREFIX" 2>&1 || rc=$?
+  echo "$rc" >"$RCFILE"
+} | grep -iE "^#|cov:|NEW|crash|ERROR|DONE|stat::|SUMMARY|VIOLATION|encode:" || true
+FUZZ_RC=$(cat "$RCFILE"); rm -f "$RCFILE"
 
 if [ "$STREAM" = "1" ]; then
     # --- streaming — harvest -------------------------------------------------
@@ -213,3 +220,4 @@ else
     echo "==> [pacemaker] corpus/$(basename "$INTERESTING"): $(ls "$INTERESTING" | grep -vc gitkeep) inputs; crashes: $(ls "$CRASH" | grep -vc gitkeep)" >&2
 fi
 echo "==> next: CORPUS=corpus/interesting ./scripts/run.sh   # differential over the grown corpus" >&2
+[ "$FUZZ_RC" = 0 ] || { echo "==> [$TAG] FINDING (status $FUZZ_RC), input in $ARTIFACT_PREFIX*" >&2; exit 1; }

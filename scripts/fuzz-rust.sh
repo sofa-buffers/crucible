@@ -105,7 +105,9 @@ ASAN_OPTIONS="${ASAN_OPTIONS:-detect_leaks=0}" "$BIN" "$@" \
     -reduce_inputs=0 -max_total_time="$FUZZ_TIME" -timeout=25 -rss_limit_mb=4096 \
     -print_final_stats=1 -artifact_prefix="$CRASH/rust-$VARIANT-" >"$TMP/log" 2>&1 || rc=$?
 grep -E 'INITED|DONE|stat::(number|average|peak)' "$TMP/log" >&2 || true
-[ "$rc" -eq 0 ] || { echo "==> [$TAG] FINDING (status $rc), input in corpus/crashes/rust-$VARIANT-*:" >&2; tail -40 "$TMP/log" >&2; }
+[ "$rc" -eq 0 ] || { echo "==> [$TAG] FINDING (status $rc), input in corpus/crashes/rust-$VARIANT-*:" >&2
+    grep -a -A3 "^thread .*panicked at" "$TMP/log" >&2 || true   # the message, which the backtrace pushes out of the tail
+    tail -40 "$TMP/log" >&2; }
 
 new=0
 for f in "$TMP/new"/*; do

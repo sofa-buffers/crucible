@@ -2,9 +2,9 @@
 //
 //	go test -fuzz=FuzzProbe ./drivers/go
 //
-// This exercises the same decode core as the replay driver for coverage-guided
-// exploration; it must never panic or hang on any input. Divergence from other
-// implementations is caught by the differential comparator, not here.
+// This exercises the same decode core and encoder as the replay driver for
+// coverage-guided exploration; it must never panic or hang on any input. Divergence
+// from other implementations is caught by the differential comparator, not here.
 package main
 
 import (
@@ -18,7 +18,25 @@ func FuzzProbe(f *testing.F) {
 	f.Add([]byte{})
 	f.Add([]byte{0x00, 0x2a}) // u=42
 	f.Fuzz(func(t *testing.T, data []byte) {
-		_, _ = msg.Probe__Decode(data) // must not panic on any input
+		m, err := msg.Probe__Decode(data) // must not panic on any input
+		if err != nil {
+			return
+		}
+		// An accepted value must survive encode -> decode -> encode unchanged (PLAN §6,
+		// round-trip idempotence). The first encode may differ from data, which need
+		// not be canonical.
+		first, err := m.Encode()
+		if err != nil {
+			t.Fatalf("round trip violation: encode refused a decoded value: %v", err)
+		}
+		again, err := msg.Probe__Decode(first)
+		if err != nil {
+			t.Fatalf("round trip violation: decode refused the encoder's own bytes %x: %v", first, err)
+		}
+		second, err := again.Encode()
+		if err != nil || !bytes.Equal(first, second) {
+			t.Fatalf("round trip violation: first encode %x, second %x (err=%v)", first, second, err)
+		}
 	})
 }
 

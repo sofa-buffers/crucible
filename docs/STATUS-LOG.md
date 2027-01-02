@@ -14,6 +14,36 @@ superseded; trust `FINDINGS.md` for the current tally.
 
 ---
 
+## 2027-01-02 — The fuzzers steer the encoders too, and a C finding is no longer green
+
+The block targets of C and Go stopped after the decode. C, Go, Rust and Java now take every
+accepted input through encode, decode and encode again, and the two encodes must be the same bytes
+(crucible#209; PLAN §6, round-trip idempotence, which no check had stated on its own).
+
+**Decision: values still come in through the decoder.** Every in-bounds value can be decoded from
+some message, so that reaches the encoder without a value setter in eleven languages. What it
+cannot reach is a value past its bound. The generator tests that refusal itself, for every backend
+(`tests/conformance/lib/check_encode_bounds.py`, generator#656).
+
+Trial over the grown corpora, no finding:
+
+| target | schema | executions |
+|---|---|---|
+| C | `probe` / `probe-union-deep` | 1.4 M / 448 k |
+| Go | `probe` / `probe-union-deep` | 6.5 M / 809 k |
+| Java | `probe` / `probe-union-deep` | 874 k / 777 k |
+| Rust `rs-no-std` | `probe` / `probe-union-deep` | 87 k / 237 k |
+| Rust `rs` | `probe` | 143 k |
+
+A one-off run of the same round trip through all 20 drivers was stable as well: the 30 k inputs of
+the `probe` corpora hold 1033 distinct accepted messages.
+
+**`scripts/fuzz.sh` always exited 0.** Its output goes through a pipe that dropped libFuzzer's
+status, so a crash in the C engine left the nightly green, with only the uploaded artifact to show
+for it. Found because a deliberately falsified round trip stopped the other three scripts and not
+this one. It exits 1 on a finding now, after the harvest. The nightly's first C step became
+non-blocking like the others, so that a finding does not cost the other engines their time.
+
 ## 2027-01-02 — Every driver checks what its encoder hands the sink
 
 CORELIB_PLAN §5.1.6: a sink only ever receives bytes inside the installed output buffer. Only go
