@@ -186,7 +186,7 @@ because it costs one run per byte of the longest input (crucible#203).
 job and turns a failed non-blocking step red, but a cancellation kills that step too, so the
 run reads as `cancelled` rather than red — the 10-12 failure was invisible twice over. The
 `timeout-minutes` are set with headroom against the measured wall clock for that reason
-(`fuzz` 150 against ~117 min measured, `cluster` 150: about 12 min of clustering plus the chunk steps' own limits of 30 and 90), but the gap is not a monitor: nothing
+(`fuzz` 150 against ~117 min measured, `cluster` 120 against ~20 min), but the gap is not a monitor: nothing
 currently notices a cancellation. That is still open (crucible#202).
 
 **The cron time is a request, not a promise.** Scheduled runs queue on GitHub's

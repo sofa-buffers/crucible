@@ -25,8 +25,10 @@ corpora (crucible#204). Full local run first, four drivers at a time on 6 cores,
 | `interesting` | 29944 | 42.8 MB | 68 min | `py-cython`, 715 s |
 | `interesting-union` | 17665 | 8.1 MB | 16 min | `py-pure`, 56 s |
 
-The corpus the nightly had on 2027-01-01 was smaller (21012 and 15916 inputs). The steps get 90
-and 30 min and the job 150, up from 120. Not yet measured on a CI runner.
+On a CI runner it is far cheaper (nightly 53264270551, `fuzz_time` 60, no mismatch): 6 min for
+`interesting` (21055 inputs, slowest run 53 s) and 2 min for `interesting-union` (15953). The
+corpus there is smaller, and the local machine was slower per byte as well. Each step gets
+30 min; the job stays at 120 and took 20.
 
 **Decision: the chunk oracle's time cap follows the corpus size** (crucible#201): 120 s plus 40 s
 per MB, where the slowest run above needed 17 s per MB. A driver over the cap is a `[TIMEOUT]`
