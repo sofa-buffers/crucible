@@ -40,10 +40,8 @@ CORPUS="${CORPUS:-$ROOT/corpus/structured}"
 SUPPORTED="${SOFAB_ENCODE_DRIVERS:-$("$ROOT/scripts/roster.sh" caps encode "${ROSTER_TAG-blocking}" | tr '\n' ' ')}"
 
 if [ -z "$SUPPORTED" ]; then
-    echo "==> [encode] no driver implements SOFAB_ENCODE yet — nothing to check." >&2
-    echo "    The oracle and the corpus are ready; the per-driver re-encode is not." >&2
-    echo "    Skipping (this gate cannot pass vacuously)." >&2
-    exit 0
+    echo "==> no driver of this roster takes part: nothing was checked" >&2
+    exit 1
 fi
 
 echo "==> [encode] building drivers" >&2

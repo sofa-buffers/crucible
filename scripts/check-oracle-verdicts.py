@@ -252,6 +252,10 @@ def vacuity_cases():
                                    "--corpus", corpus, *args],
                                   capture_output=True, text=True, timeout=120).returncode
 
+        empty = os.path.join(tmp, "baseline")
+        open(empty, "w").close()
+        refused, nan = stub("refused", line="E argument"), stub("nan", line="A 02200100c07f")
+        camp = lambda a, b: compare("cluster.py", "--baseline", empty, *two(a, b))   # noqa: E731
         two = lambda a, b: ["--driver", "a:" + a, "--driver", "b:" + b]   # noqa: E731
         ci.DRIVERS.update(late=late, refuses=refuses)
         records = [("over_x.bin", b"\x00\x01")]
@@ -259,6 +263,9 @@ def vacuity_cases():
             ("comparator: two agreeing drivers pass", compare("comparator.py", *two(ok, ok)), 0),
             ("comparator: an exit status after the last line fails", compare("comparator.py", *two(ok, late)), 1),
             ("cluster: an exit status after the last line fails", compare("cluster.py", *two(ok, late)), 1),
+            ("cluster: agreement is no camp", camp(ok, ok), 0),
+            ("cluster: an E that all drivers print is a camp", camp(refused, refused), 1),
+            ("cluster: a NaN with other bits that all drivers write is a camp", camp(nan, nan), 1),
             ("comparator: --expect passes when all answer L",
              compare("comparator.py", "--expect", "over_=L", *two(limit, limit)), 0),
             ("comparator: --expect fails when all ignore the cap",

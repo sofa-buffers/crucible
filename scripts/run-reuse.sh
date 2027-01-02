@@ -36,8 +36,17 @@ if [ -z "${SOFAB_REUSE_DRIVERS:-}" ]; then
 fi
 
 if [ -z "$SUPPORTED" ]; then
-    echo "==> [reuse] no driver implements SOFAB_REUSE — nothing to check (skipping loudly)." >&2
-    exit 0
+    echo "==> no driver of this roster takes part: nothing was checked" >&2
+    exit 1
+fi
+
+# The decoded value is compared as well, so the walkers need the field table of THIS schema, at
+# build time (generated walkers) and at run time (the others). Unset, they use probe's.
+if [ -n "${SCHEMA:-}" ] && [ -z "${SOFAB_MATERIALIZE_SCHEMA:-}" ]; then
+    _table=$(mktemp)
+    trap 'rm -f "$_table"' EXIT
+    python3 "$ROOT/engine/structured/schema.py" --json "$_table" --schema "$SCHEMA" --types
+    export SOFAB_MATERIALIZE_SCHEMA="$_table"
 fi
 
 echo "==> [reuse] building drivers" >&2

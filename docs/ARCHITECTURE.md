@@ -67,8 +67,8 @@ corelib's commit. CI sets it in every driver job.
 | `scripts/cross-encode.sh` | `engine/structured/gen.py` encodes value-rich messages independently of the family; all drivers must decode and re-encode them alike. |
 | `scripts/sweep.sh` + `engine/structured/sweep_*.py` | One rule at every field position, per axis. `sweep_run.py` checks agreement **and** the expectation each vector carries; see [Sweep expectations](#sweep-expectations). The union axes run in a second pass against `probe-union`. |
 | `scripts/materialize.sh` | The decoded value itself, over the structured corpus by default; see [Materialized form](#materialized-form). |
-| `scripts/run-union.sh`, `run-union-deep.sh` | The union schemas: differential, and for the deep one also conformance, chunk and encode invariance. |
-| `scripts/run-matrix.sh` | The matrix schema: differential, spec, conformance, chunk and encode invariance, and the decoded value. Its corpus is generated, not committed. |
+| `scripts/run-union.sh`, `run-union-deep.sh` | The union schemas: differential, and for the deep one also conformance, chunk, encode and reuse invariance. |
+| `scripts/run-matrix.sh` | The matrix schema: differential, spec, conformance, chunk, encode and reuse invariance, and the decoded value. Its corpus is generated, not committed. |
 | `scripts/run-ref.sh` | `probe-ref` against its inline twin: every driver must give the same line and the same value under both. |
 | `scripts/check-ref-codegen.py` + `results/ref-codegen-baseline.txt` | Whether the generated **code** depends on `$ref`. Each pair is graded per target from IDENTICAL to DIFF, and any change against the baseline fails. Runs sofabgen only. |
 | `scripts/run-limits.sh` | The receiver caps; see [Limit mode](#limit-mode-as-built). |
