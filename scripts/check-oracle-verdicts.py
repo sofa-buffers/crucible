@@ -17,7 +17,8 @@ It also pins the NaN rule (oracle/nan.py) in both forms, and oracle/projection.p
 is tagged with for F-0018), which matches only on inputs no corpus is guaranteed to hold.
 
 And it pins what oracle/chunk_invariance.py does with a driver that never finishes: that
-driver is a failure of its own, and the ones after it are still checked (crucible#201).
+driver is a failure of its own, and the ones after it are still checked (crucible#201); and
+that a chunk-size failure names the cut that causes it (crucible#203).
 
 Exit 0 = every case below reacted as oracle/canonical.md says it must.
 """
@@ -164,6 +165,42 @@ while True:
 """
 
 
+# Breaks when the cuts in {bad} are ALL made (every announced variable is honoured).
+CUT_STUB = """#!/usr/bin/env python3
+import os, struct, sys
+chunk, split = (int(os.environ.get(v) or 0) for v in ("SOFAB_CHUNK", "SOFAB_SPLIT"))
+sys.stderr.write("chunk=%d split=%d scrub=1\\n" % (chunk, split))
+while True:
+    n = sys.stdin.buffer.read(4)
+    if len(n) < 4:
+        break
+    n = struct.unpack("<I", n)[0]
+    sys.stdin.buffer.read(n)
+    cuts = set(range(chunk, n, chunk)) if chunk else {{split}} if 0 < split < n else set()
+    print("A 01" if {bad} <= cuts else "A 00")
+"""
+
+
+def chunk_locate_cases():
+    """(description, got, wanted): what is said about WHERE a chunking broke."""
+    import chunk_invariance as ci
+    said = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, bad in (("one", {7}), ("two", {3, 7})):
+            path = os.path.join(tmp, name)
+            with open(path, "w") as fh:
+                fh.write(CUT_STUB.format(bad=bad))
+            os.chmod(path, 0o755)
+            ci.DRIVERS[name] = path
+            said[name] = "\n".join(ci.check(name, ["in.bin"], [bytes(range(12))], {"chunk"}, 30)[1])
+    return [
+        ("a break at one cut names it",
+         "one cut is enough: SOFAB_SPLIT=7, between 00010203040506 and 0708090a0b" in said["one"], True),
+        ("a break that needs two cuts is not blamed on one",
+         "none of the 11 cuts does it alone" in said["two"], True),
+    ]
+
+
 def chunk_timeout_cases():
     """(description, got, wanted) over a roster whose FIRST driver hangs when chunked."""
     sys.path.insert(0, os.path.join(ROOT, "oracle"))
@@ -189,7 +226,7 @@ def chunk_timeout_cases():
 
 def main():
     fail = 0
-    for desc, got, want in chunk_timeout_cases():
+    for desc, got, want in chunk_timeout_cases() + chunk_locate_cases():
         ok = got == want
         print(f"  {'ok  ' if ok else 'FAIL'} chunk oracle: {desc}")
         fail += not ok

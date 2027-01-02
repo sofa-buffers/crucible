@@ -14,6 +14,29 @@ superseded; trust `FINDINGS.md` for the current tally.
 
 ---
 
+## 2027-01-02 — Large chunks, and the chunk oracle names the cut itself
+
+The split sweep tries every single cut of every input. Over the grown `probe` corpus, whose longest
+input has 70007 bytes now, that extrapolates to about 250 days for the roster (crucible#203). What
+was missing without it there:
+
+- **A whole payload followed by a cut.** With chunks of at most 16 bytes a long string never
+  arrives whole, so a decoder's fast path for that was not followed by a boundary. Chunk sizes 37,
+  131 and 521 are new.
+- **The same for scrubbing.** It ran at one byte per chunk only, where no payload longer than a
+  byte is ever whole in a chunk, and that is the case in which a decoder would keep a reference
+  (crucible#132). It also runs at 131 bytes and over the whole record now.
+- **Which cut is guilty.** When a chunking fails, the oracle tries the cuts it made one at a time
+  on that input, for the three shortest failing inputs per driver, and names the first that is
+  enough by itself.
+
+**Decision: no random sample of split points**, which the issue proposed. 64 per input would take
+about 5.5 h of driver time locally. The split sweep stays complete over `corpus/seeds`.
+
+The new settings over `corpus/interesting` (29944 inputs) and `corpus/regression`: no mismatch on
+the 20 drivers. They are cheap, at most 49 s for one driver run locally, where one byte per chunk
+took up to 715 s.
+
 ## 2027-01-02 — The fuzzers steer the encoders too, and a C finding is no longer green
 
 The block targets of C and Go stopped after the decode. C, Go, Rust and Java now take every

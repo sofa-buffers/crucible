@@ -179,7 +179,8 @@ pass sizes its own cap from the corpus; a driver over it is listed as `[TIMEOUT]
 that driver's remaining chunkings are unchecked.
 
 `--modes chunk,scrub` deliberately omits `split`: its per-`k` sweep is O(maxlen) per driver
-and takes ~44 h over a fuzzed corpus (crucible#203). The chunked pass over the fuzzed
+and would take months over a fuzzed corpus. When a chunking fails, the log names a single cut
+that does the same (`one cut is enough: SOFAB_SPLIT=k`) or says that there is none. The chunked pass over the fuzzed
 corpus is where F-0060 came from, on a corpus the hand-written suites called green.
 
 If the run.sh comparison anchors on `c` rejecting, value splits among the accepters stay

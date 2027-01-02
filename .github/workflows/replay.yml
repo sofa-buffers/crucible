@@ -230,13 +230,11 @@ jobs:
       # actually about. Both their write-ups and corpus/regression/README.md said so
       # rather than implying a guard they did not have; this is that guard.
       #
-      # `--modes chunk` only: the split sweep is O(maxlen) per driver, and over 239
-      # inputs it does not fit the budget (crucible#203 tracks sampling it). Fixed-size
-      # chunking still crosses every internal boundary at six different offsets, which
-      # is what these three findings need. Measured: 239 inputs x 6 chunkings x 14
-      # drivers in ~10s once the drivers are built, and they already are by here.
+      # No `split` mode: it is O(maxlen) per driver, and one input here has 70007 bytes.
+      # The fixed chunk sizes cross every internal boundary at several offsets, and a failure
+      # is searched for its guilty cut.
       - name: Chunk invariance over the resolved-findings corpus
-        run: CORPUS=corpus/regression ./scripts/run-chunked.sh --modes chunk
+        run: CORPUS=corpus/regression ./scripts/run-chunked.sh --modes chunk,scrub
 
       # The `E` verdict (a refused re-encode) is unreachable from the wire — it takes a
       # decoder bug — so every driver's mapping for it would never run. This hands each

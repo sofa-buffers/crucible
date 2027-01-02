@@ -336,7 +336,7 @@ jobs:
       # The same corpora, fed in pieces (crucible#204): the cluster steps replay every record
       # whole, so a defect at a chunk boundary is invisible to them. F-0060 was found this way,
       # on a corpus every other gate called green. No `split` mode: it costs one run per byte
-      # of the longest input (crucible#203).
+      # of the longest input. On a failure the oracle looks for the guilty cut by itself.
       #
       # After both cluster steps and their upload, so the night's verdict never waits for
       # these. Each has a `timeout-minutes` of its own: a step that hits it fails and is

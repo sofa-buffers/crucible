@@ -72,7 +72,7 @@ any divergence fails its job:
 |---|---|
 | `codegen` | `python3 scripts/check-ref-codegen.py` — `$ref` codegen equivalence, schema/ref-forms x 11 targets (sofabgen only, no driver build; cells checked in parallel) |
 | `roundtrip` | seed differential (`run.sh`, and inside it `check-encode-bounds.py`: no encode-bound opt-out in any build recipe, #656); `CORPUS=corpus/regression` and `CORPUS=corpus/conformance` `run.sh`; `REGEN=0 cross-encode.sh`; `sweep.sh` (every axis blocking + the union pass) |
-| `streams` | `run-chunked.sh` and `--modes chunk` over corpus/regression; `run-encode-fail.sh` (the `E` verdict, for real); `run-encode.sh`; `run-reuse.sh`; `materialize.sh` over corpus/structured and corpus/regression |
+| `streams` | `run-chunked.sh` and `--modes chunk,scrub` over corpus/regression; `run-encode-fail.sh` (the `E` verdict, for real); `run-encode.sh`; `run-reuse.sh`; `materialize.sh` over corpus/structured and corpus/regression |
 | `schemas` | `run-union.sh`; `materialize.sh` over probe-union; `run-union-deep.sh` (differential + conformance + chunk + encode); `materialize.sh` over probe-union-deep; `run-limits.sh` |
 | `ref-roundtrip` | `run-ref.sh --part 1` — probe-ref vs its inline twin: differential + conformance + same answers |
 | `ref-values` | `run-ref.sh --part 2` — the same pair: materialized values, chunk + encode invariance |
@@ -95,7 +95,7 @@ CORPUS=corpus/regression ./scripts/materialize.sh   # ...and over the findings c
 SCHEMA=schema/probe-union.sofab.yaml ./scripts/materialize.sh   # ...and over a union schema (the HELD option, read through the API)
 SCHEMA=schema/probe-union-deep.sofab.yaml CORPUS=corpus/union-deep ./scripts/materialize.sh   # ...and the deep one (238 inputs)
 ./scripts/run-chunked.sh                    # chunk invariance   (roster derived from meta)
-CORPUS=corpus/regression ./scripts/run-chunked.sh --modes chunk   # ...and over the findings corpus
+CORPUS=corpus/regression ./scripts/run-chunked.sh --modes chunk,scrub   # ...and over the findings corpus
 ./scripts/run-encode.sh                     # encode invariance  (roster derived from meta)
 ./scripts/run-reuse.sh                      # reuse invariance   (roster derived from meta; corpus/regression primed by corpus/structured)
 ./scripts/run-encode-fail.sh                # destination failure: the `E` verdict, for real
@@ -181,7 +181,8 @@ after them `run-chunked.sh --modes chunk,scrub` runs over `corpus/interesting-un
 `timeout-minutes`: a step that hits it fails and is reported, a cancelled job is not. A driver
 that exceeds the feed cap is reported as `[TIMEOUT]` and the others are still checked; the cap
 grows with the corpus, and `CHUNK_FEED_TIMEOUT` overrides it. The `split` mode is left out,
-because it costs one run per byte of the longest input (crucible#203).
+because it costs one run per byte of the longest input. A failing input is searched for a
+single cut that causes it instead, and the log names that cut.
 
 **A cancelled job reports nothing.** `check-nightly-steps.py` runs as the last step of each
 job and turns a failed non-blocking step red, but a cancellation kills that step too, so the

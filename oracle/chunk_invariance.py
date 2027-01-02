@@ -14,7 +14,8 @@ Three ways of cutting it, because they find different things (drivers/common/CON
 * `SOFAB_CHUNK=n` — fixed-size chunks. `n=1` is the strong one: every varint, length word
   and payload is split, so any parse state a decoder fails to carry across a `feed` shows
   up. A two-way split can straddle exactly the boundary that breaks; byte-at-a-time
-  cannot miss it.
+  cannot miss it. When one of these fails, `locate` searches the failing input for a single
+  cut that does the same, so the boundary is named without the full split sweep.
 * `SOFAB_CHUNK_SCRUB=1` — overwrite each chunk's buffer once `feed` returns. This one is
   not about boundaries at all: a decoder that *borrows* from a fed chunk instead of
   copying out of it reads back scrubbed bytes. crucible#132 reported corelib-zig doing
@@ -56,9 +57,17 @@ DRIVERS = roster.drivers(roster.gate_tag())
 
 # Fixed chunk sizes to try. 1 is the one that matters — it splits every varint, length
 # word and payload. The rest are cheap and catch a decoder that carries state correctly
-# across a 1-byte feed but not across a boundary landing mid-payload. Sizes >= the
-# longest input degrade to the whole-message case and are dropped.
-CHUNK_SIZES = (1, 2, 3, 5, 8, 16)
+# across a 1-byte feed but not across a boundary landing mid-payload. The large ones let a
+# whole string, blob or array arrive in one chunk with a cut after it: decoders have a fast
+# path for that, which small chunks never take (crucible#203). Sizes >= the longest input
+# degrade to the whole-message case and are dropped.
+CHUNK_SIZES = (1, 2, 3, 5, 8, 16, 37, 131, 521)
+
+# When a chunking changes an outcome, `locate` looks for a single cut that does the same.
+# One driver start per cut, so it is bounded: this many inputs per driver, the shortest
+# first, and this many cuts for each.
+LOCATE_INPUTS = 3
+LOCATE_CUTS = 256
 
 
 # One driver run gets the whole corpus, so the cap has to grow with it: at SOFAB_CHUNK=1 a
@@ -105,11 +114,38 @@ def configs(maxlen, modes):
             if c < maxlen:
                 yield f"SOFAB_CHUNK={c}", {"SOFAB_CHUNK": str(c)}, (lambda n, c=c: c < n)
     if "scrub" in modes:
-        # Scrubbing is a lifetime check, not a boundary one, so it only needs the
-        # cut that guarantees every field is touched: one byte at a time.
-        yield ("SOFAB_CHUNK=1 SOFAB_CHUNK_SCRUB=1",
-               {"SOFAB_CHUNK": "1", "SOFAB_CHUNK_SCRUB": "1"},
-               (lambda n: n > 0))
+        # Scrubbing is a lifetime check, not a boundary one. One byte at a time touches
+        # every field, but no payload is ever whole in a chunk then, and that is when a
+        # decoder is tempted to borrow: so also large chunks, and the record in one piece.
+        for c in (1, 131):
+            if c == 1 or c < maxlen:
+                yield (f"SOFAB_CHUNK={c} SOFAB_CHUNK_SCRUB=1",
+                       {"SOFAB_CHUNK": str(c), "SOFAB_CHUNK_SCRUB": "1"},
+                       (lambda n, c=c: n > 0 if c == 1 else c < n))
+        yield "SOFAB_CHUNK_SCRUB=1", {"SOFAB_CHUNK_SCRUB": "1"}, (lambda n: n > 0)
+
+
+def locate(path, data, env, whole):
+    """Which single cut changes this input's outcome, as the chunking `env` did? One line.
+
+    Only the boundaries `env` itself cut at are tried, in order, each as SOFAB_SPLIT=k.
+    """
+    scrub = {k: v for k, v in env.items() if k == "SOFAB_CHUNK_SCRUB"}
+    step = int(env.get("SOFAB_CHUNK", "0"))
+    if not step:
+        return "the record was fed in one piece: no cut is involved"
+    cuts = range(step, len(data), step)
+    for k in cuts[:LOCATE_CUTS]:
+        try:
+            lines, _, _ = feed(path, [data], 30, {**scrub, "SOFAB_SPLIT": str(k)})
+        except subprocess.TimeoutExpired:
+            return f"SOFAB_SPLIT={k} hangs on this input alone"
+        if lines != [whole]:
+            return (f"one cut is enough: SOFAB_SPLIT={k}, between {data[max(0, k - 8):k].hex()} "
+                    f"and {data[k:k + 8].hex()}")
+    if len(cuts) > LOCATE_CUTS:
+        return f"none of the first {LOCATE_CUTS} of {len(cuts)} cuts does it alone; not searched further"
+    return f"none of the {len(cuts)} cuts does it alone: it takes several"
 
 
 def check(name, files, inputs, modes, timeout):
@@ -120,6 +156,7 @@ def check(name, files, inputs, modes, timeout):
     bad = tried = na = 0
     slowest = 0.0  # printed, so the cap can be checked against what it has to cover
     label = "whole"
+    failed = {}    # input index -> the env of the first chunking that changed it
     try:
         whole, _, _ = feed(path, inputs, timeout)
         if len(whole) != len(inputs):
@@ -171,6 +208,8 @@ def check(name, files, inputs, modes, timeout):
                     out.append(f"  [{name}] {files[i]} under {label}: whole={a!r} "
                                f"chunked={b!r}")
                     bad += 1
+                    if "SOFAB_SPLIT" not in env:   # a split names its cut already
+                        failed.setdefault(i, env)
     except subprocess.TimeoutExpired:
         # Reported as this driver's failure, and the other drivers still run: an abort here
         # used to leave every later driver neither green nor red (crucible#201). The
@@ -181,6 +220,8 @@ def check(name, files, inputs, modes, timeout):
                    "that, its remaining chunkings were NOT run. A hang, or a cap too "
                    "small for this corpus: raise CHUNK_FEED_TIMEOUT to tell  [TIMEOUT]")
         return bad + 1, out
+    for i in sorted(failed, key=lambda i: len(inputs[i]))[:LOCATE_INPUTS]:
+        out.append(f"  [{name}] {files[i]}: {locate(path, inputs[i], failed[i], whole[i])}")
     status = "OK" if not bad else "FAIL"
     na_note = f", {na} n/a" if na else ""
     out.append(f"[{name}] {len(inputs)} input(s) x {tried} chunking(s){na_note} — "
